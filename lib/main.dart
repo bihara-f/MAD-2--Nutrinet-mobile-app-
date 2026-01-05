@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'providers/app_state.dart';
-import 'app_initializer.dart';
 import 'sign_in_page.dart';
 import 'home_page.dart';
 import 'pages/device_capabilities_page.dart';
 import 'pages/firebase_cart_page.dart';
 import 'auth/auth_gate.dart';
+import 'config/app_theme.dart';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -15,13 +15,13 @@ import 'firebase_options.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialize Firebase for Database and Storage (Auth temporarily disabled)
+  // Initialize Firebase
   try {
     if (Firebase.apps.isEmpty) {
       await Firebase.initializeApp(
         options: DefaultFirebaseOptions.currentPlatform,
       );
-      print('🔥 Firebase initialized (Auth bypassed for development)');
+      print('🔥 Firebase initialized successfully');
     } else {
       Firebase.app();
     }
@@ -33,9 +33,7 @@ void main() async {
     }
   }
 
-  // Existing app initialization
-  print('Application: Initializing NutriNet with SQLite database support');
-  print('Application: API Service configured for Laravel backend connection');
+  print('✅ Application: Initializing NutriNet');
   runApp(const MyApp());
 }
 
@@ -54,22 +52,12 @@ class MyApp extends StatelessWidget {
       },
       child: MaterialApp(
         title: 'NutriNet',
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: Colors.deepPurple,
-            brightness: Brightness.light,
-          ),
-          useMaterial3: true,
-          scaffoldBackgroundColor: Colors.white,
-        ),
-        darkTheme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: Colors.deepPurple,
-            brightness: Brightness.dark,
-          ),
-          useMaterial3: true,
-          scaffoldBackgroundColor: Colors.black,
-        ),
+        // Light Theme - Professional colors optimized for readability
+        theme: AppTheme.lightTheme,
+        // Dark Theme - High contrast colors for accessibility
+        darkTheme: AppTheme.darkTheme,
+        // ThemeMode.system - Automatically follows device's system preference
+        // This demonstrates the requirement: "changes based on the device setting"
         themeMode: ThemeMode.system,
         home: const AuthGate(),
         routes: {
