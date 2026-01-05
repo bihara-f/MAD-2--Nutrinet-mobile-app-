@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "868787192020",
+    "firebase_url": "https://nutrinet-mad-default-rtdb.firebaseio.com",
+    "project_id": "nutrinet-mad",
+    "storage_bucket": "nutrinet-mad.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:868787192020:android:782597e9e8fe9ed0ab3b41",
+        "android_client_info": {
+          "package_name": "com.example.signup_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC1erGdrDl3SXf-mWVnIRBYoE_5k1xD2LA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
