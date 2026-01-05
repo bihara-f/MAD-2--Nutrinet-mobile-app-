@@ -1,4 +1,5 @@
 import 'package:firebase_database/firebase_database.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 /// Firebase Cart Service - Demonstrates CRUD Operations
 ///
@@ -14,9 +15,16 @@ class FirebaseCartService {
   // Firebase Realtime Database reference
   final DatabaseReference _db = FirebaseDatabase.instance.ref();
 
-  // Fixed user ID for development (since Auth is bypassed)
-  // In production, this would come from FirebaseAuth.instance.currentUser?.uid
-  final String _userId = 'demo_user_001';
+  /// Get current user ID from Firebase Auth
+  /// Returns authenticated user's UID, or 'demo_user_001' if not authenticated
+  String get _userId {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      return user.uid;
+    }
+    // Fallback for development/testing
+    return 'demo_user_001';
+  }
 
   /// Get reference to user's cart in Firebase
   /// Path: /carts/{userId}/items/

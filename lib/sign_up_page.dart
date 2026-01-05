@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'sign_in_page.dart';
 import 'home_page.dart';
-import 'providers/app_state.dart';
+import 'services/firebase_auth_service.dart';
 
 class SignUpPage extends StatefulWidget {
   const SignUpPage({super.key});
@@ -13,7 +12,9 @@ class SignUpPage extends StatefulWidget {
 
 class _SignUpPageState extends State<SignUpPage> {
   final _formKey = GlobalKey<FormState>();
+  final FirebaseAuthService _authService = FirebaseAuthService();
   bool agreeToTerms = false;
+  bool _isLoading = false;
   String? selectedGender;
 
   final TextEditingController _passwordController = TextEditingController();
@@ -319,7 +320,7 @@ class _SignUpPageState extends State<SignUpPage> {
                       onPressed: () async {
                         // Validate form first
                         if (!_formKey.currentState!.validate()) {
-                          return; // Don't proceed if validation fails
+                          return;
                         }
 
                         // Check terms and conditions
@@ -334,56 +335,50 @@ class _SignUpPageState extends State<SignUpPage> {
                           return;
                         }
 
-                        // Show loading indicator
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Creating account... Please wait'),
-                          ),
-                        );
+                        setState(() => _isLoading = true);
 
                         String name =
                             '${_firstNameController.text.trim()} ${_lastNameController.text.trim()}';
                         String email = _emailController.text.trim();
                         String password = _passwordController.text;
-                        String contactNumber = _contactController.text.trim();
-                        // Note: username and gender fields available but not used in current registration
 
                         try {
-                          // Use AppState register method to properly store user data
-                          final appState = Provider.of<AppState>(
-                            context,
-                            listen: false,
-                          );
-                          await appState.register(
-                            email,
-                            password,
-                            name,
-                            phone:
-                                contactNumber.isNotEmpty ? contactNumber : null,
+                          // Use Firebase Authentication
+                          final user = await _authService.signUpWithEmail(
+                            email: email,
+                            password: password,
                           );
 
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Registration successful!'),
-                            ),
-                          );
-                          Navigator.pushReplacement(
-                            context,
-                            MaterialPageRoute(builder: (_) => const HomePage()),
-                          );
+                          // Update display name
+                          if (user != null && name.isNotEmpty) {
+                            await _authService.updateDisplayName(name);
+                          }
+
+                          // On success, AuthGate will automatically navigate to HomePage
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('✅ Registration successful!'),
+                                backgroundColor: Colors.green,
+                              ),
+                            );
+                          }
                         } catch (e) {
                           print('Registration failed: $e');
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                'Registration failed: ${e.toString().replaceAll('Exception: ', '')}',
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  e.toString().replaceAll('Exception: ', ''),
+                                ),
+                                backgroundColor: Colors.red,
                               ),
-                            ),
-                          );
-                          Navigator.pushReplacement(
-                            context,
-                            MaterialPageRoute(builder: (_) => const HomePage()),
-                          );
+                            );
+                          }
+                        } finally {
+                          if (mounted) {
+                            setState(() => _isLoading = false);
+                          }
                         }
                       },
                       child: Ink(

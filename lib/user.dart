@@ -6,6 +6,7 @@ import 'package:geolocator/geolocator.dart';
 import 'dart:io';
 import 'providers/app_state.dart';
 import 'pages/firebase_demo_page.dart';
+import 'services/firebase_auth_service.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -15,6 +16,7 @@ class ProfilePage extends StatefulWidget {
 }
 
 class _ProfilePageState extends State<ProfilePage> {
+  final FirebaseAuthService _authService = FirebaseAuthService();
   bool _isLoading = false;
 
   Future<void> _showLogoutDialog() async {
@@ -68,41 +70,35 @@ class _ProfilePageState extends State<ProfilePage> {
       _isLoading = true;
     });
 
-    try {
-      final appState = Provider.of<AppState>(context, listen: false);
-      print('System: Initiating user logout process');
-      await appState.logout();
-      print('System: Logout completed successfully, proceeding to sign-in');
-    } catch (e) {
-      print('System: Logout encountered issues but continuing: $e');
-      // Continue with navigation even if logout had issues
-    }
-
-    // Always attempt navigation regardless of logout method result
-    if (mounted) {
-      print('Navigation: Widget state validated, proceeding with navigation');
-      try {
-        Navigator.pushNamedAndRemoveUntil(context, '/signin', (route) => false);
-        print('Navigation: Successfully navigated to SignInPage');
-      } catch (navError) {
-        print('Navigation: Route navigation failed: $navError');
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Navigation failed: $navError'),
-              backgroundColor: Colors.red,
-            ),
-          );
-        }
+    tr// Use Firebase Authentication to sign out
+      await _authService.signOut();
+      print('System: Logout completed successfully');
+      
+      // AuthGate's StreamBuilder will automatically navigate to SignInPage
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('✅ Logged out successfully'),
+            backgroundColor: Colors.green,
+          ),
+        );
       }
-    } else {
-      print('Navigation: Widget not mounted, navigation cancelled');
-    }
-
-    // Always reset loading state
-    if (mounted) {
-      setState(() {
-        _isLoading = false;
+    } catch (e) {
+      print('System: Logout encountered issues: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Logout failed: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }isLoading = false;
       });
     }
   }

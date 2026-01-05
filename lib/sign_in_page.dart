@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'home_page.dart';
 import 'sign_up_page.dart';
-import 'providers/app_state.dart';
+import 'services/firebase_auth_service.dart';
 
 class SignInPage extends StatefulWidget {
   const SignInPage({super.key});
@@ -15,7 +14,8 @@ class _SignInPageState extends State<SignInPage> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  final bool _isLoading = false;
+  final FirebaseAuthService _authService = FirebaseAuthService();
+  bool _isLoading = false;
   bool _obscurePassword = true;
 
   @override
@@ -32,33 +32,47 @@ class _SignInPageState extends State<SignInPage> {
   Future<void> _handleLogin() async {
     // Validate form first
     if (!_formKey.currentState!.validate()) {
-      return; // Don't proceed if validation fails
+      return;
     }
+
+    setState(() => _isLoading = true);
 
     String email = _emailController.text.trim();
     String password = _passwordController.text;
 
     try {
-      // Use AppState login method to properly store user data
-      final appState = Provider.of<AppState>(context, listen: false);
-      await appState.login(email, password);
-
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Login successful!')));
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const HomePage()),
+      // Use Firebase Authentication
+      await _authService.signInWithEmail(
+        email: email,
+        password: password,
       );
+
+      // On success, AuthGate will automatically navigate to HomePage
+      // due to authStateChanges stream
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('✅ Login successful!'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
     } catch (e) {
       print('Login failed: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Login failed: ${e.toString().replaceAll('Exception: ', '')}',
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              e.toString().replaceAll('Exception: ', ''),
+            ),
+            backgroundColor: Colors.red,
           ),
-        ),
-      );
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
