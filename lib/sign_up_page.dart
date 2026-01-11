@@ -97,9 +97,13 @@ class _SignUpPageState extends State<SignUpPage> {
                       Expanded(
                         child: TextFormField(
                           controller: _firstNameController,
-                          decoration: const InputDecoration(
+                          style: TextStyle(color: colorScheme.onSurface),
+                          decoration: InputDecoration(
                             labelText: 'First Name',
-                            border: OutlineInputBorder(),
+                            labelStyle: TextStyle(
+                              color: colorScheme.onSurface.withOpacity(0.7),
+                            ),
+                            border: const OutlineInputBorder(),
                           ),
                           validator: (value) {
                             if (value == null || value.isEmpty) {
@@ -113,9 +117,13 @@ class _SignUpPageState extends State<SignUpPage> {
                       Expanded(
                         child: TextFormField(
                           controller: _lastNameController,
-                          decoration: const InputDecoration(
+                          style: TextStyle(color: colorScheme.onSurface),
+                          decoration: InputDecoration(
                             labelText: 'Last Name',
-                            border: OutlineInputBorder(),
+                            labelStyle: TextStyle(
+                              color: colorScheme.onSurface.withOpacity(0.7),
+                            ),
+                            border: const OutlineInputBorder(),
                           ),
                           validator: (value) {
                             if (value == null || value.isEmpty) {
@@ -135,9 +143,13 @@ class _SignUpPageState extends State<SignUpPage> {
                       Expanded(
                         child: TextFormField(
                           controller: _emailController,
-                          decoration: const InputDecoration(
+                          style: TextStyle(color: colorScheme.onSurface),
+                          decoration: InputDecoration(
                             labelText: 'E-mail',
-                            border: OutlineInputBorder(),
+                            labelStyle: TextStyle(
+                              color: colorScheme.onSurface.withOpacity(0.7),
+                            ),
+                            border: const OutlineInputBorder(),
                           ),
                           validator: (value) {
                             if (value == null || value.isEmpty) {
@@ -154,9 +166,13 @@ class _SignUpPageState extends State<SignUpPage> {
                       Expanded(
                         child: TextFormField(
                           controller: _contactController,
-                          decoration: const InputDecoration(
+                          style: TextStyle(color: colorScheme.onSurface),
+                          decoration: InputDecoration(
                             labelText: 'Contact No.',
-                            border: OutlineInputBorder(),
+                            labelStyle: TextStyle(
+                              color: colorScheme.onSurface.withOpacity(0.7),
+                            ),
+                            border: const OutlineInputBorder(),
                           ),
                           keyboardType: TextInputType.phone,
                           validator: (value) {
@@ -180,9 +196,13 @@ class _SignUpPageState extends State<SignUpPage> {
                       Expanded(
                         child: TextFormField(
                           controller: _usernameController,
-                          decoration: const InputDecoration(
+                          style: TextStyle(color: colorScheme.onSurface),
+                          decoration: InputDecoration(
                             labelText: 'Username',
-                            border: OutlineInputBorder(),
+                            labelStyle: TextStyle(
+                              color: colorScheme.onSurface.withOpacity(0.7),
+                            ),
+                            border: const OutlineInputBorder(),
                           ),
                           validator: (value) {
                             if (value == null || value.isEmpty) {
@@ -197,9 +217,13 @@ class _SignUpPageState extends State<SignUpPage> {
                         child: TextFormField(
                           controller: _passwordController,
                           obscureText: true,
-                          decoration: const InputDecoration(
+                          style: TextStyle(color: colorScheme.onSurface),
+                          decoration: InputDecoration(
                             labelText: 'Password',
-                            border: OutlineInputBorder(),
+                            labelStyle: TextStyle(
+                              color: colorScheme.onSurface.withOpacity(0.7),
+                            ),
+                            border: const OutlineInputBorder(),
                           ),
                           validator: (value) {
                             if (value == null || value.isEmpty) {
@@ -228,9 +252,13 @@ class _SignUpPageState extends State<SignUpPage> {
                         child: TextFormField(
                           controller: _confirmPasswordController,
                           obscureText: true,
-                          decoration: const InputDecoration(
+                          style: TextStyle(color: colorScheme.onSurface),
+                          decoration: InputDecoration(
                             labelText: 'Confirm Password',
-                            border: OutlineInputBorder(),
+                            labelStyle: TextStyle(
+                              color: colorScheme.onSurface.withOpacity(0.7),
+                            ),
+                            border: const OutlineInputBorder(),
                           ),
                           validator: (value) {
                             if (value != _passwordController.text) {

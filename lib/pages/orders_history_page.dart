@@ -1,16 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../services/firebase_orders_service.dart';
+import '../database/app_database.dart';
 
-/// Orders History Page - View all orders from Firebase Database
-///
-/// Demonstrates:
-/// - Real-time order tracking from Firebase Realtime Database
-/// - Order history with status updates
-/// - Ability to access order details from database
-///
-/// Addresses lecturer requirement:
-/// "I should be able to access them when needed from database to the app"
 class OrdersHistoryPage extends StatefulWidget {
   const OrdersHistoryPage({super.key});
 
@@ -20,19 +13,65 @@ class OrdersHistoryPage extends StatefulWidget {
 
 class _OrdersHistoryPageState extends State<OrdersHistoryPage> {
   final FirebaseOrdersService _ordersService = FirebaseOrdersService();
+  List<Map<String, dynamic>> _orders = [];
+  bool _isLoading = true;
+  bool _isOffline = false;
 
-  String _getStatusColor(String status) {
-    switch (status.toLowerCase()) {
-      case 'pending':
-        return 'orange';
-      case 'confirmed':
-        return 'blue';
-      case 'delivered':
-        return 'green';
-      case 'cancelled':
-        return 'red';
-      default:
-        return 'grey';
+  @override
+  void initState() {
+    super.initState();
+    _loadOrders();
+  }
+
+  Future<void> _loadOrders() async {
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      final firebaseOrders = await _ordersService.getUserOrders();
+
+      final userId = FirebaseAuth.instance.currentUser?.uid;
+      if (userId != null) {
+        await AppDatabase.deleteOrdersForUser(userId);
+        for (var order in firebaseOrders) {
+          await AppDatabase.insertOrder({...order, 'userId': userId});
+        }
+      }
+
+      setState(() {
+        _orders = firebaseOrders;
+        _isOffline = false;
+        _isLoading = false;
+      });
+    } catch (e) {
+      print('Failed to load from Firebase, using offline data: $e');
+
+      // Fallback to SQLite
+      try {
+        final userId = FirebaseAuth.instance.currentUser?.uid;
+        if (userId != null) {
+          final offlineOrders = await AppDatabase.getOrdersForUser(userId);
+          setState(() {
+            _orders = offlineOrders;
+            _isOffline = true;
+            _isLoading = false;
+          });
+        } else {
+          setState(() {
+            _orders = [];
+            _isOffline = true;
+            _isLoading = false;
+          });
+        }
+      } catch (offlineError) {
+        print('Failed to load offline orders: $offlineError');
+        setState(() {
+          _orders = [];
+          _isOffline = true;
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -68,265 +107,298 @@ class _OrdersHistoryPageState extends State<OrdersHistoryPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Scaffold(
+      backgroundColor: isDark ? Colors.grey[900] : Colors.grey[50],
       appBar: AppBar(
-        title: const Text('My Orders', style: TextStyle(color: Colors.white)),
+        title: Row(
+          children: [
+            const Text('My Orders', style: TextStyle(color: Colors.white)),
+            if (_isOffline) ...[
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.orange,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(Icons.cloud_off, size: 12),
+                    SizedBox(width: 4),
+                    Text('Offline', style: TextStyle(fontSize: 10)),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
         backgroundColor: const Color(0xFF0993A3),
         iconTheme: const IconThemeData(color: Colors.white),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Refresh',
+            onPressed: _loadOrders,
+          ),
+        ],
       ),
-      body: StreamBuilder<List<Map<String, dynamic>>>(
-        stream: _ordersService.watchUserOrders(),
-        builder: (context, snapshot) {
-          // Loading state
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  CircularProgressIndicator(),
-                  SizedBox(height: 16),
-                  Text('Loading orders...'),
-                ],
-              ),
-            );
-          }
-
-          // Error state
-          if (snapshot.hasError) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.error_outline, size: 64, color: Colors.red),
-                  SizedBox(height: 16),
-                  Text('Error loading orders'),
-                  SizedBox(height: 8),
-                  Text(
-                    '${snapshot.error}',
-                    style: TextStyle(color: Colors.grey, fontSize: 12),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
-            );
-          }
-
-          // Get orders from stream
-          final orders = snapshot.data ?? [];
-
-          // Empty state
-          if (orders.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.shopping_bag_outlined,
-                    size: 80,
-                    color: Colors.grey[400],
-                  ),
-                  SizedBox(height: 16),
-                  Text(
-                    'No orders yet',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.grey[700],
-                    ),
-                  ),
-                  SizedBox(height: 8),
-                  Text(
-                    'Your order history will appear here',
-                    style: TextStyle(color: Colors.grey[600]),
-                  ),
-                  SizedBox(height: 24),
-                  ElevatedButton.icon(
-                    onPressed: () {
-                      Navigator.pop(context);
-                    },
-                    icon: Icon(Icons.shopping_cart),
-                    label: Text('Start Shopping'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF0993A3),
-                      foregroundColor: Colors.white,
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 12,
+      body:
+          _isLoading
+              ? Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const CircularProgressIndicator(),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Loading orders...',
+                      style: TextStyle(
+                        color: isDark ? Colors.grey[400] : Colors.black87,
                       ),
                     ),
-                  ),
-                ],
-              ),
-            );
-          }
-
-          // Display orders
-          return ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: orders.length,
-            itemBuilder: (context, index) {
-              final order = orders[index];
-              final orderDate = DateTime.parse(order['createdAt'] as String);
-              final items = order['items'] as List<dynamic>;
-              final status = order['orderStatus'] as String;
-              final totalAmount = (order['totalAmount'] as num).toDouble();
-
-              return Card(
-                margin: const EdgeInsets.only(bottom: 16),
-                elevation: 3,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  ],
                 ),
-                child: InkWell(
-                  onTap: () {
-                    _showOrderDetails(context, order);
-                  },
-                  borderRadius: BorderRadius.circular(12),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Order header
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              )
+              : _orders.isEmpty
+              ? Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.shopping_bag_outlined,
+                      size: 80,
+                      color: isDark ? Colors.grey[700] : Colors.grey[400],
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'No orders yet',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: isDark ? Colors.grey[300] : Colors.grey[700],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Your order history will appear here',
+                      style: TextStyle(
+                        color: isDark ? Colors.grey[500] : Colors.grey[600],
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    ElevatedButton.icon(
+                      onPressed: () {
+                        Navigator.pop(context);
+                      },
+                      icon: const Icon(Icons.shopping_cart),
+                      label: const Text('Start Shopping'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF0993A3),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 12,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+              : ListView.builder(
+                padding: const EdgeInsets.all(16),
+                itemCount: _orders.length,
+                itemBuilder: (context, index) {
+                  final order = _orders[index];
+                  final orderDate = DateTime.parse(
+                    order['createdAt'] as String,
+                  );
+                  final items = order['items'] as List<dynamic>;
+                  final status = order['orderStatus'] as String;
+                  final totalAmount = (order['totalAmount'] as num).toDouble();
+
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 16),
+                    elevation: 3,
+                    color: isDark ? Colors.grey[850] : Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: InkWell(
+                      onTap: () {
+                        _showOrderDetails(context, order);
+                      },
+                      borderRadius: BorderRadius.circular(12),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // Order ID
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Order #${order['orderId'].toString().substring(0, 8)}...',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 16,
+                            // Order header
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                // Order ID
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Order #${order['orderId'].toString().substring(0, 8)}...',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 16,
+                                          color:
+                                              isDark
+                                                  ? Colors.white
+                                                  : Colors.black87,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        DateFormat(
+                                          'MMM dd, yyyy - hh:mm a',
+                                        ).format(orderDate),
+                                        style: TextStyle(
+                                          color:
+                                              isDark
+                                                  ? Colors.grey[400]
+                                                  : Colors.grey[600],
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+
+                                // Status badge
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: _getStatusColorValue(
+                                      status,
+                                    ).withOpacity(0.1),
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(
+                                      color: _getStatusColorValue(status),
+                                      width: 1,
                                     ),
                                   ),
-                                  SizedBox(height: 4),
-                                  Text(
-                                    DateFormat(
-                                      'MMM dd, yyyy - hh:mm a',
-                                    ).format(orderDate),
-                                    style: TextStyle(
-                                      color: Colors.grey[600],
-                                      fontSize: 12,
-                                    ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        _getStatusIcon(status),
+                                        size: 14,
+                                        color: _getStatusColorValue(status),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        status.toUpperCase(),
+                                        style: TextStyle(
+                                          color: _getStatusColorValue(status),
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
 
-                            // Status badge
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: _getStatusColorValue(
-                                  status,
-                                ).withOpacity(0.1),
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(
-                                  color: _getStatusColorValue(status),
-                                  width: 1,
+                            Divider(
+                              height: 24,
+                              color:
+                                  isDark ? Colors.grey[700] : Colors.grey[300],
+                            ),
+
+                            // Items summary
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.shopping_bag,
+                                  size: 18,
+                                  color:
+                                      isDark
+                                          ? Colors.grey[400]
+                                          : Colors.grey[600],
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  '${items.length} item${items.length > 1 ? 's' : ''}',
+                                  style: TextStyle(
+                                    color:
+                                        isDark
+                                            ? Colors.grey[300]
+                                            : Colors.grey[700],
+                                    fontSize: 14,
+                                  ),
+                                ),
+                              ],
+                            ),
+
+                            const SizedBox(height: 12),
+
+                            // Total amount
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'Total Amount',
+                                  style: TextStyle(
+                                    color:
+                                        isDark
+                                            ? Colors.grey[300]
+                                            : Colors.grey[700],
+                                    fontSize: 14,
+                                  ),
+                                ),
+                                Text(
+                                  'LKR ${totalAmount.toStringAsFixed(2)}',
+                                  style: TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.bold,
+                                    color:
+                                        isDark
+                                            ? const Color(0xFF4DD0E1)
+                                            : const Color(0xFF0993A3),
+                                  ),
+                                ),
+                              ],
+                            ),
+
+                            SizedBox(height: 12),
+
+                            // View details button
+                            SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton.icon(
+                                onPressed: () {
+                                  _showOrderDetails(context, order);
+                                },
+                                icon: Icon(Icons.visibility, size: 18),
+                                label: Text('View Details'),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: const Color(0xFF0993A3),
+                                  side: BorderSide(
+                                    color: const Color(0xFF0993A3),
+                                  ),
                                 ),
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    _getStatusIcon(status),
-                                    size: 14,
-                                    color: _getStatusColorValue(status),
-                                  ),
-                                  SizedBox(width: 4),
-                                  Text(
-                                    status.toUpperCase(),
-                                    style: TextStyle(
-                                      color: _getStatusColorValue(status),
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ],
-                              ),
                             ),
                           ],
                         ),
-
-                        Divider(height: 24, color: Colors.grey[300]),
-
-                        // Items summary
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.shopping_bag,
-                              size: 18,
-                              color: Colors.grey[600],
-                            ),
-                            SizedBox(width: 8),
-                            Text(
-                              '${items.length} item${items.length > 1 ? 's' : ''}',
-                              style: TextStyle(
-                                color: Colors.grey[700],
-                                fontSize: 14,
-                              ),
-                            ),
-                          ],
-                        ),
-
-                        SizedBox(height: 12),
-
-                        // Total amount
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              'Total Amount',
-                              style: TextStyle(
-                                color: Colors.grey[700],
-                                fontSize: 14,
-                              ),
-                            ),
-                            Text(
-                              'LKR ${totalAmount.toStringAsFixed(2)}',
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF0993A3),
-                              ),
-                            ),
-                          ],
-                        ),
-
-                        SizedBox(height: 12),
-
-                        // View details button
-                        SizedBox(
-                          width: double.infinity,
-                          child: OutlinedButton.icon(
-                            onPressed: () {
-                              _showOrderDetails(context, order);
-                            },
-                            icon: Icon(Icons.visibility, size: 18),
-                            label: Text('View Details'),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: const Color(0xFF0993A3),
-                              side: BorderSide(color: const Color(0xFF0993A3)),
-                            ),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
-                ),
-              );
-            },
-          );
-        },
-      ),
+                  );
+                },
+              ),
     );
   }
 

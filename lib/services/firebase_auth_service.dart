@@ -147,7 +147,6 @@ class FirebaseAuthService {
   /// (handled by AuthGate's StreamBuilder).
   Future<void> signOut() async {
     try {
-      final String? userEmail = _auth.currentUser?.email;
       await _auth.signOut();
     } catch (e) {
       throw Exception('Failed to sign out: $e');
@@ -190,7 +189,7 @@ class FirebaseAuthService {
         throw Exception('No user is currently signed in');
       }
       await user.updateDisplayName(displayName);
-      await user.reload(); // Reload to get updated user data
+      await user.reload();
     } catch (e) {
       throw Exception('Failed to update display name: $e');
     }
@@ -207,7 +206,7 @@ class FirebaseAuthService {
         throw Exception('No user is currently signed in');
       }
       await user.updatePhotoURL(photoURL);
-      await user.reload(); // Reload to get updated user data
+      await user.reload();
     } catch (e) {
       throw Exception('Failed to update photo URL: $e');
     }
@@ -227,7 +226,6 @@ class FirebaseAuthService {
         throw Exception('No user is currently signed in');
       }
 
-      final String? userEmail = user.email;
       await user.delete();
     } on FirebaseAuthException catch (e) {
       if (e.code == 'requires-recent-login') {

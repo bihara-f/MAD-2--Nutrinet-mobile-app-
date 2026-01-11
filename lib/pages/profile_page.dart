@@ -66,18 +66,18 @@ class _ProfilePageState extends State<ProfilePage> {
       final userRef = database.ref('users/${_currentUser!.uid}/profile');
 
       try {
-        final snapshot = await userRef.get();
+        final snapshot = await userRef.get().timeout(
+          const Duration(seconds: 5),
+          onTimeout: () => throw Exception('Offline'),
+        );
         if (snapshot.exists) {
           final userData = snapshot.value as Map<dynamic, dynamic>;
           _phoneController.text = userData['phone'] ?? '';
           _addressController.text = userData['address'] ?? '';
           _currentLocation = userData['location'];
-          print('Profile: Loaded user data from Firebase Database');
-        } else {
-          print('Profile: No user data found in Firebase Database');
         }
       } catch (e) {
-        print('Profile: Error loading user data - $e');
+        // Continue with cached data from Firebase Auth
       }
 
       if (mounted) {
@@ -443,32 +443,55 @@ class _ProfilePageState extends State<ProfilePage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // Name Field
-                    const Text(
+                    Text(
                       'Full Name',
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF0993A3),
+                        color:
+                            Theme.of(context).brightness == Brightness.dark
+                                ? Colors.white
+                                : const Color(0xFF0993A3),
                       ),
                     ),
                     const SizedBox(height: 8),
                     TextFormField(
                       controller: _nameController,
+                      style: TextStyle(
+                        color:
+                            Theme.of(context).brightness == Brightness.dark
+                                ? Colors.white
+                                : Colors.black87,
+                      ),
                       decoration: InputDecoration(
                         prefixIcon: const Icon(
                           Icons.person,
                           color: Color(0xFF0993A3),
                         ),
                         hintText: 'Enter your full name',
+                        hintStyle: TextStyle(
+                          color:
+                              Theme.of(context).brightness == Brightness.dark
+                                  ? Colors.grey[600]
+                                  : Colors.grey[500],
+                        ),
                         filled: true,
-                        fillColor: Colors.grey[100],
+                        fillColor:
+                            Theme.of(context).brightness == Brightness.dark
+                                ? Colors.grey[800]
+                                : Colors.grey[100],
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide: BorderSide.none,
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(color: Colors.grey[300]!),
+                          borderSide: BorderSide(
+                            color:
+                                Theme.of(context).brightness == Brightness.dark
+                                    ? Colors.grey[700]!
+                                    : Colors.grey[300]!,
+                          ),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
@@ -515,33 +538,56 @@ class _ProfilePageState extends State<ProfilePage> {
                     const SizedBox(height: 20),
 
                     // Phone Field
-                    const Text(
+                    Text(
                       'Phone Number',
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF0993A3),
+                        color:
+                            Theme.of(context).brightness == Brightness.dark
+                                ? Colors.white
+                                : const Color(0xFF0993A3),
                       ),
                     ),
                     const SizedBox(height: 8),
                     TextFormField(
                       controller: _phoneController,
                       keyboardType: TextInputType.phone,
+                      style: TextStyle(
+                        color:
+                            Theme.of(context).brightness == Brightness.dark
+                                ? Colors.white
+                                : Colors.black87,
+                      ),
                       decoration: InputDecoration(
                         prefixIcon: const Icon(
                           Icons.phone,
                           color: Color(0xFF0993A3),
                         ),
                         hintText: 'Enter your phone number',
+                        hintStyle: TextStyle(
+                          color:
+                              Theme.of(context).brightness == Brightness.dark
+                                  ? Colors.grey[600]
+                                  : Colors.grey[500],
+                        ),
                         filled: true,
-                        fillColor: Colors.grey[100],
+                        fillColor:
+                            Theme.of(context).brightness == Brightness.dark
+                                ? Colors.grey[800]
+                                : Colors.grey[100],
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide: BorderSide.none,
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(color: Colors.grey[300]!),
+                          borderSide: BorderSide(
+                            color:
+                                Theme.of(context).brightness == Brightness.dark
+                                    ? Colors.grey[700]!
+                                    : Colors.grey[300]!,
+                          ),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
@@ -562,18 +608,27 @@ class _ProfilePageState extends State<ProfilePage> {
                     const SizedBox(height: 20),
 
                     // Address Field with GPS
-                    const Text(
+                    Text(
                       'Address',
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF0993A3),
+                        color:
+                            Theme.of(context).brightness == Brightness.dark
+                                ? Colors.white
+                                : const Color(0xFF0993A3),
                       ),
                     ),
                     const SizedBox(height: 8),
                     TextFormField(
                       controller: _addressController,
                       maxLines: 2,
+                      style: TextStyle(
+                        color:
+                            Theme.of(context).brightness == Brightness.dark
+                                ? Colors.white
+                                : Colors.black87,
+                      ),
                       decoration: InputDecoration(
                         prefixIcon: const Icon(
                           Icons.location_on,
@@ -598,15 +653,29 @@ class _ProfilePageState extends State<ProfilePage> {
                           tooltip: 'Get current location',
                         ),
                         hintText: 'Enter your address or use GPS',
+                        hintStyle: TextStyle(
+                          color:
+                              Theme.of(context).brightness == Brightness.dark
+                                  ? Colors.grey[600]
+                                  : Colors.grey[500],
+                        ),
                         filled: true,
-                        fillColor: Colors.grey[100],
+                        fillColor:
+                            Theme.of(context).brightness == Brightness.dark
+                                ? Colors.grey[800]
+                                : Colors.grey[100],
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide: BorderSide.none,
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(color: Colors.grey[300]!),
+                          borderSide: BorderSide(
+                            color:
+                                Theme.of(context).brightness == Brightness.dark
+                                    ? Colors.grey[700]!
+                                    : Colors.grey[300]!,
+                          ),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),

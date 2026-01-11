@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../pages/cart_page.dart';
 import '../pages/firebase_cart_page.dart';
 
 class NavigationHelper {
@@ -43,32 +42,6 @@ class NavigationHelper {
   }) async {
     // For now, navigate to Firebase cart to demonstrate CRUD
     return navigateToFirebaseCart(context, replace: replace);
-    if (!context.mounted) return;
-
-    try {
-      if (replace) {
-        await Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (context) => const CartPage()),
-        );
-      } else {
-        await Navigator.push(
-          context,
-          MaterialPageRoute(builder: (context) => const CartPage()),
-        );
-      }
-    } catch (e) {
-      print('Cart navigation error: $e');
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Unable to open cart. Please try again.'),
-            backgroundColor: Colors.red,
-            duration: Duration(seconds: 3),
-          ),
-        );
-      }
-    }
   }
 
   /// Show success message with cart navigation option

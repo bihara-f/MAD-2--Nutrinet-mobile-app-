@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'home_page.dart';
 import 'services/firebase_orders_service.dart';
 import 'services/firebase_cart_service.dart';
@@ -130,7 +129,6 @@ class _PaymentPageState extends State<PaymentPage> {
       }
 
       // Get user details
-      final user = FirebaseAuth.instance.currentUser;
       final phone = _phoneController.text;
 
       // Create order in Firebase Database
@@ -291,33 +289,53 @@ class _PaymentPageState extends State<PaymentPage> {
   }
 
   void _showPaymentSuccessDialog(String orderId) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (BuildContext context) {
         return AlertDialog(
+          backgroundColor: isDark ? Colors.grey[850] : Colors.white,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
-          title: const Row(
+          title: Row(
             children: [
-              Icon(Icons.check_circle, color: Colors.green, size: 30),
-              SizedBox(width: 12),
-              Text('Order Placed Successfully!'),
+              const Icon(Icons.check_circle, color: Colors.green, size: 30),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Order Placed Successfully!',
+                  style: TextStyle(
+                    color: isDark ? Colors.white : Colors.black87,
+                  ),
+                ),
+              ),
             ],
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Thank you for purchasing $packageName!'),
+              Text(
+                'Thank you for purchasing $packageName!',
+                style: TextStyle(
+                  color: isDark ? Colors.grey[300] : Colors.black87,
+                ),
+              ),
               const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.green[50],
+                  color:
+                      isDark
+                          ? Colors.green[900]?.withOpacity(0.3)
+                          : Colors.green[50],
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.green[200]!),
+                  border: Border.all(
+                    color: isDark ? Colors.green[700]! : Colors.green[200]!,
+                  ),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -326,25 +344,26 @@ class _PaymentPageState extends State<PaymentPage> {
                       children: [
                         Icon(
                           Icons.receipt_long,
-                          color: Colors.green[700],
+                          color: isDark ? Colors.green[400] : Colors.green[700],
                           size: 20,
                         ),
-                        SizedBox(width: 8),
+                        const SizedBox(width: 8),
                         Text(
                           'Order ID',
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
-                            color: Colors.green[700],
+                            color:
+                                isDark ? Colors.green[400] : Colors.green[700],
                           ),
                         ),
                       ],
                     ),
-                    SizedBox(height: 4),
+                    const SizedBox(height: 4),
                     SelectableText(
                       orderId,
                       style: TextStyle(
                         fontSize: 12,
-                        color: Colors.grey[800],
+                        color: isDark ? Colors.grey[300] : Colors.grey[800],
                         fontFamily: 'monospace',
                       ),
                     ),
@@ -352,11 +371,19 @@ class _PaymentPageState extends State<PaymentPage> {
                 ),
               ),
               const SizedBox(height: 12),
-              Text('Amount: LKR ${packagePrice.toStringAsFixed(2)}'),
+              Text(
+                'Amount: LKR ${packagePrice.toStringAsFixed(2)}',
+                style: TextStyle(
+                  color: isDark ? Colors.grey[300] : Colors.black87,
+                ),
+              ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 '✅ Order saved to Firebase Database\n📧 You will receive a confirmation email shortly.',
-                style: TextStyle(fontSize: 13),
+                style: TextStyle(
+                  fontSize: 13,
+                  color: isDark ? Colors.grey[400] : Colors.black87,
+                ),
               ),
             ],
           ),
@@ -934,6 +961,7 @@ class _PaymentPageState extends State<PaymentPage> {
     String subtitle,
   ) {
     final isSelected = _selectedPaymentMethod == value;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return InkWell(
       onTap: () {
@@ -950,13 +978,15 @@ class _PaymentPageState extends State<PaymentPage> {
             color:
                 isSelected
                     ? const Color.fromARGB(255, 9, 60, 77)
-                    : Colors.grey.withOpacity(0.3),
+                    : (isDark
+                        ? Colors.grey[700]!
+                        : Colors.grey.withOpacity(0.3)),
             width: isSelected ? 2 : 1,
           ),
           color:
               isSelected
                   ? const Color.fromARGB(255, 9, 60, 77).withOpacity(0.1)
-                  : null,
+                  : (isDark ? Colors.grey[850] : null),
         ),
         child: Row(
           children: [
@@ -976,7 +1006,7 @@ class _PaymentPageState extends State<PaymentPage> {
               color:
                   isSelected
                       ? const Color.fromARGB(255, 9, 60, 77)
-                      : Colors.grey,
+                      : (isDark ? Colors.grey[400] : Colors.grey),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -990,12 +1020,15 @@ class _PaymentPageState extends State<PaymentPage> {
                       color:
                           isSelected
                               ? const Color.fromARGB(255, 9, 60, 77)
-                              : null,
+                              : (isDark ? Colors.white : Colors.black87),
                     ),
                   ),
                   Text(
                     subtitle,
-                    style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: isDark ? Colors.grey[400] : Colors.grey[600],
+                    ),
                   ),
                 ],
               ),

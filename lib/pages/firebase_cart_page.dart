@@ -1,14 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../services/firebase_cart_service.dart';
 import '../services/firebase_orders_service.dart';
+import '../database/cart_repository.dart';
 
-/// Cart Page - Shopping Cart with Real-Time Updates
-///
-/// Features:
-/// - View cart items
-/// - Update quantities
-/// - Remove items
-/// - Proceed to checkout
 class FirebaseCartPage extends StatefulWidget {
   const FirebaseCartPage({super.key});
 
@@ -18,15 +13,96 @@ class FirebaseCartPage extends StatefulWidget {
 
 class _FirebaseCartPageState extends State<FirebaseCartPage> {
   final FirebaseCartService _cartService = FirebaseCartService();
+  final CartRepository _cartRepo = CartRepository();
+  List<Map<String, dynamic>> _cartItems = [];
+  bool _isLoading = true;
+  bool _isOffline = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCart();
+  }
+
+  Future<void> _loadCart() async {
+    setState(() {
+      _isLoading = true;
+    });
+
+    final userId = FirebaseAuth.instance.currentUser?.uid.hashCode ?? 0;
+
+    try {
+      final firebaseItems = await _cartService.getCartItems();
+
+      setState(() {
+        _cartItems = firebaseItems;
+        _isOffline = false;
+        _isLoading = false;
+      });
+    } catch (e) {
+      try {
+        final offlineItems = await _cartRepo.getCartItems(userId);
+        setState(() {
+          _cartItems =
+              offlineItems
+                  .map(
+                    (item) => {
+                      'cartItemId': item['id'].toString(),
+                      'title': item['package_title'],
+                      'price': item['price'],
+                      'quantity': item['quantity'],
+                      'imageUrl': item['image'],
+                    },
+                  )
+                  .toList();
+          _isOffline = true;
+          _isLoading = false;
+        });
+      } catch (e) {
+        setState(() {
+          _cartItems = [];
+          _isOffline = true;
+          _isLoading = false;
+        });
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('My Cart'),
+        title: Row(
+          children: [
+            const Text('My Cart'),
+            if (_isOffline) ...[
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.orange,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(Icons.cloud_off, size: 12),
+                    SizedBox(width: 4),
+                    Text('Offline', style: TextStyle(fontSize: 10)),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
         backgroundColor: const Color.fromRGBO(7, 58, 74, 1),
         foregroundColor: Colors.white,
         actions: [
+          // Refresh button
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Refresh',
+            onPressed: _loadCart,
+          ),
           // Clear Cart button
           IconButton(
             icon: const Icon(Icons.delete_sweep),
@@ -37,112 +113,79 @@ class _FirebaseCartPageState extends State<FirebaseCartPage> {
       ),
       body: Column(
         children: [
-          // Cart items with real-time stream
+          // Cart items
           Expanded(
-            child: StreamBuilder<List<Map<String, dynamic>>>(
-              stream: _cartService.watchCartItems(),
-              builder: (context, snapshot) {
-                // Loading state
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        CircularProgressIndicator(),
-                        SizedBox(height: 16),
-                        Text('Loading your cart...'),
-                      ],
-                    ),
-                  );
-                }
-
-                // Error state
-                if (snapshot.hasError) {
-                  return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.error, size: 64, color: Colors.red),
-                        const SizedBox(height: 16),
-                        Text('Error: ${snapshot.error}'),
-                        const SizedBox(height: 16),
-                        ElevatedButton(
-                          onPressed: () => setState(() {}),
-                          child: const Text('Retry'),
-                        ),
-                      ],
-                    ),
-                  );
-                }
-
-                final cartItems = snapshot.data ?? [];
-
-                // Empty cart state
-                if (cartItems.isEmpty) {
-                  return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.shopping_cart_outlined,
-                          size: 120,
-                          color: Colors.grey[300],
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'Your cart is empty',
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.grey[600],
+            child:
+                _isLoading
+                    ? const Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          CircularProgressIndicator(),
+                          SizedBox(height: 16),
+                          Text('Loading your cart...'),
+                        ],
+                      ),
+                    )
+                    : _cartItems.isEmpty
+                    ? Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.shopping_cart_outlined,
+                            size: 120,
+                            color: Colors.grey[300],
                           ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Add items from packages page',
-                          style: TextStyle(color: Colors.grey[500]),
-                        ),
-                        const SizedBox(height: 24),
-                        ElevatedButton.icon(
-                          onPressed: () => Navigator.pop(context),
-                          icon: const Icon(Icons.shopping_bag),
-                          label: const Text('Browse Packages'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color.fromRGBO(7, 58, 74, 1),
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 32,
-                              vertical: 16,
+                          const SizedBox(height: 16),
+                          Text(
+                            'Your cart is empty',
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.grey[600],
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                  );
-                }
-
-                // Cart items list
-                return Column(
-                  children: [
-                    // Cart items
-                    Expanded(
-                      child: ListView.builder(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: cartItems.length,
-                        itemBuilder: (context, index) {
-                          final item = cartItems[index];
-                          return _buildCartItem(item);
-                        },
+                          const SizedBox(height: 8),
+                          Text(
+                            'Add items from packages page',
+                            style: TextStyle(color: Colors.grey[500]),
+                          ),
+                          const SizedBox(height: 24),
+                          ElevatedButton.icon(
+                            onPressed: () => Navigator.pop(context),
+                            icon: const Icon(Icons.shopping_bag),
+                            label: const Text('Browse Packages'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color.fromRGBO(
+                                7,
+                                58,
+                                74,
+                                1,
+                              ),
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 32,
+                                vertical: 16,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
+                    )
+                    : ListView.builder(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: _cartItems.length,
+                      itemBuilder: (context, index) {
+                        final item = _cartItems[index];
+                        return _buildCartItem(item);
+                      },
                     ),
-
-                    // Cart summary footer
-                    _buildCartSummary(cartItems),
-                  ],
-                );
-              },
-            ),
           ),
+
+          // Cart summary footer
+          if (!_isLoading && _cartItems.isNotEmpty)
+            _buildCartSummary(_cartItems),
         ],
       ),
     );
@@ -156,10 +199,12 @@ class _FirebaseCartPageState extends State<FirebaseCartPage> {
     final quantity = item['quantity'] as int;
     final imageUrl = item['imageUrl'] as String? ?? '';
     final totalPrice = price * quantity;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       elevation: 2,
+      color: isDark ? Colors.grey[850] : Colors.white,
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Row(
@@ -171,14 +216,14 @@ class _FirebaseCartPageState extends State<FirebaseCartPage> {
               child: Container(
                 width: 80,
                 height: 80,
-                color: Colors.grey[200],
+                color: isDark ? Colors.grey[800] : Colors.grey[200],
                 child:
                     imageUrl.isNotEmpty && imageUrl.startsWith('http')
                         ? Image.network(imageUrl, fit: BoxFit.cover)
                         : Icon(
                           Icons.fastfood,
                           size: 40,
-                          color: Colors.grey[400],
+                          color: isDark ? Colors.grey[600] : Colors.grey[400],
                         ),
               ),
             ),
@@ -191,9 +236,10 @@ class _FirebaseCartPageState extends State<FirebaseCartPage> {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 16,
+                      color: isDark ? Colors.white : Colors.black87,
                     ),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -201,14 +247,20 @@ class _FirebaseCartPageState extends State<FirebaseCartPage> {
                   const SizedBox(height: 4),
                   Text(
                     'LKR ${price.toStringAsFixed(2)} each',
-                    style: TextStyle(color: Colors.grey[600], fontSize: 14),
+                    style: TextStyle(
+                      color: isDark ? Colors.grey[400] : Colors.grey[600],
+                      fontSize: 14,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Text(
                     'Total: LKR ${totalPrice.toStringAsFixed(2)}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      color: Color.fromRGBO(7, 58, 74, 1),
+                      color:
+                          isDark
+                              ? const Color(0xFF4DD0E1)
+                              : const Color.fromRGBO(7, 58, 74, 1),
                       fontSize: 16,
                     ),
                   ),
@@ -222,15 +274,22 @@ class _FirebaseCartPageState extends State<FirebaseCartPage> {
                 // Quantity controls
                 Container(
                   decoration: BoxDecoration(
-                    border: Border.all(color: Colors.grey[300]!),
+                    border: Border.all(
+                      color: isDark ? Colors.grey[700]! : Colors.grey[300]!,
+                    ),
                     borderRadius: BorderRadius.circular(8),
+                    color: isDark ? Colors.grey[800] : Colors.white,
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       // Decrease quantity (UPDATE operation)
                       IconButton(
-                        icon: const Icon(Icons.remove, size: 18),
+                        icon: Icon(
+                          Icons.remove,
+                          size: 18,
+                          color: isDark ? Colors.white : Colors.black87,
+                        ),
                         onPressed:
                             () => _updateQuantity(cartItemId, quantity - 1),
                         padding: const EdgeInsets.all(4),
@@ -245,9 +304,10 @@ class _FirebaseCartPageState extends State<FirebaseCartPage> {
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         child: Text(
                           '$quantity',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 16,
+                            color: isDark ? Colors.white : Colors.black87,
                           ),
                         ),
                       ),
@@ -286,6 +346,7 @@ class _FirebaseCartPageState extends State<FirebaseCartPage> {
   Widget _buildCartSummary(List<Map<String, dynamic>> cartItems) {
     int totalItems = 0;
     double totalPrice = 0.0;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     for (var item in cartItems) {
       totalItems += item['quantity'] as int;
@@ -296,7 +357,7 @@ class _FirebaseCartPageState extends State<FirebaseCartPage> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: isDark ? Colors.grey[850] : Colors.white,
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.1),
@@ -310,12 +371,19 @@ class _FirebaseCartPageState extends State<FirebaseCartPage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Total Items:', style: TextStyle(fontSize: 16)),
+              Text(
+                'Total Items:',
+                style: TextStyle(
+                  fontSize: 16,
+                  color: isDark ? Colors.white : Colors.black87,
+                ),
+              ),
               Text(
                 '$totalItems',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
+                  color: isDark ? Colors.white : Colors.black87,
                 ),
               ),
             ],
@@ -324,16 +392,23 @@ class _FirebaseCartPageState extends State<FirebaseCartPage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
+              Text(
                 'Total Price:',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: isDark ? Colors.white : Colors.black87,
+                ),
               ),
               Text(
                 'LKR ${totalPrice.toStringAsFixed(2)}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
-                  color: Color.fromRGBO(7, 58, 74, 1),
+                  color:
+                      isDark
+                          ? const Color(0xFF4DD0E1)
+                          : const Color.fromRGBO(7, 58, 74, 1),
                 ),
               ),
             ],
@@ -362,18 +437,24 @@ class _FirebaseCartPageState extends State<FirebaseCartPage> {
     );
   }
 
-  /// UPDATE operation: Changes item quantity
   Future<void> _updateQuantity(String cartItemId, int newQuantity) async {
     try {
       await _cartService.updateCartItemQuantity(cartItemId, newQuantity);
+      await _loadCart();
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Update failed: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
+      try {
+        final cartId = int.tryParse(cartItemId) ?? 0;
+        await _cartRepo.updateQuantity(cartId, newQuantity);
+        await _loadCart();
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Update failed: $e'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
       }
     }
   }
@@ -405,24 +486,31 @@ class _FirebaseCartPageState extends State<FirebaseCartPage> {
 
     try {
       await _cartService.removeFromCart(cartItemId);
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Item removed ✓'),
-            backgroundColor: Colors.green,
-          ),
-        );
-      }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Remove failed: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
+      try {
+        await _cartRepo.removeFromCart(int.parse(cartItemId));
+      } catch (offlineError) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Remove failed: $offlineError'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+        return;
       }
+    }
+
+    await _loadCart();
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Item removed ✓'),
+          backgroundColor: Colors.green,
+        ),
+      );
     }
   }
 

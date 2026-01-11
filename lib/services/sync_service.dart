@@ -110,8 +110,8 @@ class SyncService {
   // Private methods
   Future<bool> _checkServerConnection() async {
     try {
-      // Check Firebase Realtime Database connection by reading a test path
-      final testSnapshot = await _firebaseService.getPackages().get();
+      // Check Firebase Realtime Database connection
+      await _firebaseService.getPackages().get();
       return true;
     } catch (e) {
       return false;

@@ -112,19 +112,6 @@ class _BatteryMonitorWidgetState extends State<BatteryMonitorWidget> {
     return Icons.battery_alert;
   }
 
-  String _getBatteryStateText() {
-    switch (_batteryState) {
-      case BatteryState.charging:
-        return 'Charging';
-      case BatteryState.discharging:
-        return 'In Use';
-      case BatteryState.full:
-        return 'Full';
-      default:
-        return '';
-    }
-  }
-
   @override
   void dispose() {
     _batteryStateSubscription?.cancel();

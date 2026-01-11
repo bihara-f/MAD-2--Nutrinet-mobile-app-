@@ -7,8 +7,6 @@ import '../database/app_database.dart';
 import '../services/sync_service.dart';
 import '../services/network_service.dart';
 import '../services/network_data_service.dart';
-import 'dart:convert';
-import 'package:flutter/services.dart';
 
 class AppState extends ChangeNotifier {
   // ============================================================================

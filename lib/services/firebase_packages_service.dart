@@ -81,7 +81,7 @@ class FirebasePackagesService {
           // Firebase stored as array - iterate and skip null values
           for (var item in data) {
             if (item != null && item is Map) {
-              final packageData = Map<String, dynamic>.from(item as Map);
+              final packageData = Map<String, dynamic>.from(item);
               packages.add(packageData);
             }
           }
@@ -89,7 +89,7 @@ class FirebasePackagesService {
           // Firebase stored as map - iterate over values
           data.forEach((key, value) {
             if (value != null && value is Map) {
-              final packageData = Map<String, dynamic>.from(value as Map);
+              final packageData = Map<String, dynamic>.from(value);
               packages.add(packageData);
             }
           });
@@ -124,7 +124,7 @@ class FirebasePackagesService {
           // Firebase stored as array - iterate and skip null values
           for (var item in data) {
             if (item != null && item is Map) {
-              final packageData = Map<String, dynamic>.from(item as Map);
+              final packageData = Map<String, dynamic>.from(item);
               packages.add(packageData);
             }
           }
@@ -132,7 +132,7 @@ class FirebasePackagesService {
           // Firebase stored as map - iterate over values
           data.forEach((key, value) {
             if (value != null && value is Map) {
-              final packageData = Map<String, dynamic>.from(value as Map);
+              final packageData = Map<String, dynamic>.from(value);
               packages.add(packageData);
             }
           });

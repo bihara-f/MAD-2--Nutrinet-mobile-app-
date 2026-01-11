@@ -2,26 +2,20 @@ import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
 
-/// SQLite Database Helper for NutriNet App
-/// Mandatory for MAD II offline capabilities
 class AppDatabase {
   static Database? _database;
   static const String _databaseName = 'nutrinet_app.db';
-  static const int _databaseVersion = 3;
+  static const int _databaseVersion = 4;
 
-  // Singleton pattern - only one database instance
   static Future<Database> get instance async {
     if (_database != null) return _database!;
     _database = await _initDatabase();
     return _database!;
   }
 
-  /// Initialize the database with tables
   static Future<Database> _initDatabase() async {
     final documentsDirectory = await getApplicationDocumentsDirectory();
     final path = join(documentsDirectory.path, _databaseName);
-
-    print('Database: Initialized at path: $path');
 
     return await openDatabase(
       path,
@@ -31,11 +25,7 @@ class AppDatabase {
     );
   }
 
-  /// Create all required tables
   static Future<void> _onCreate(Database db, int version) async {
-    print('Database: Creating schema tables');
-
-    // Users table
     await db.execute('''
       CREATE TABLE users (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -115,6 +105,22 @@ class AppDatabase {
       )
     ''');
 
+    // Orders table
+    await db.execute('''
+      CREATE TABLE orders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        order_id TEXT UNIQUE NOT NULL,
+        user_id TEXT NOT NULL,
+        total_amount REAL NOT NULL,
+        order_status TEXT NOT NULL,
+        payment_method TEXT NOT NULL,
+        delivery_location TEXT,
+        items TEXT, -- JSON string
+        created_at TEXT NOT NULL,
+        sync_status INTEGER DEFAULT 0
+      )
+    ''');
+
     // Sync Queue table - tracks changes to sync with server
     await db.execute('''
       CREATE TABLE sync_queue (
@@ -127,11 +133,8 @@ class AppDatabase {
         created_at TEXT DEFAULT CURRENT_TIMESTAMP
       )
     ''');
-
-    print('Database: Schema initialization completed successfully');
   }
 
-  /// Reset database - useful for testing and demo
   static Future<void> resetDatabase() async {
     try {
       final documentsDirectory = await getApplicationDocumentsDirectory();
@@ -145,78 +148,118 @@ class AppDatabase {
 
       // Delete database file
       await deleteDatabase(path);
-      print('Database: Reset completed successfully');
-
-      // Reinitialize
       _database = await _initDatabase();
     } catch (e) {
-      print('Database: Error during reset - $e');
       throw Exception('Failed to reset database: $e');
     }
   }
 
-  /// Handle database upgrades
   static Future<void> _onUpgrade(
     Database db,
     int oldVersion,
     int newVersion,
   ) async {
-    print(
-      'Database: Migration initiated from version $oldVersion to $newVersion',
-    );
-
     if (oldVersion < 2) {
-      // Add testimonial column to packages table
       try {
         await db.execute('ALTER TABLE packages ADD COLUMN testimonial TEXT');
-        print('Database: Added testimonial column to packages table');
-      } catch (e) {
-        print('Database: Error adding testimonial column: $e');
-      }
+      } catch (e) {}
 
-      // Add sync_status column to sync_queue table
       try {
         await db.execute(
           'ALTER TABLE sync_queue ADD COLUMN sync_status TEXT DEFAULT "pending"',
         );
-        print('Database: Added sync_status column to sync_queue table');
-      } catch (e) {
-        print('Database: Error adding sync_status column: $e');
-      }
+      } catch (e) {}
     }
 
     if (oldVersion < 3) {
-      // Add savings column to packages table
       try {
         await db.execute('ALTER TABLE packages ADD COLUMN savings TEXT');
-        print('Database: Added savings column to packages table');
-      } catch (e) {
-        print('Database: Error adding savings column: $e');
-      }
+      } catch (e) {}
+    }
+
+    if (oldVersion < 4) {
+      try {
+        await db.execute('''
+          CREATE TABLE orders (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            order_id TEXT UNIQUE NOT NULL,
+            user_id TEXT NOT NULL,
+            total_amount REAL NOT NULL,
+            order_status TEXT NOT NULL,
+            payment_method TEXT NOT NULL,
+            delivery_location TEXT,
+            items TEXT,
+            created_at TEXT NOT NULL,
+            sync_status INTEGER DEFAULT 0
+          )
+        ''');
+      } catch (e) {}
     }
   }
 
-  /// Close database connection
+  static Future<int> insertOrder(Map<String, dynamic> order) async {
+    final db = await instance;
+    return await db.insert(
+      'orders',
+      order,
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  /// Get orders for a specific user
+  static Future<List<Map<String, dynamic>>> getOrdersForUser(
+    String userId,
+  ) async {
+    final db = await instance;
+    final results = await db.query(
+      'orders',
+      where: 'user_id = ?',
+      whereArgs: [userId],
+      orderBy: 'created_at DESC',
+    );
+
+    // Parse items JSON string back to list
+    return results.map((order) {
+      return {
+        ...order,
+        'items':
+            order['items'] != null
+                ? (order['items'] as String).isNotEmpty
+                    ? List<dynamic>.from(
+                      order['items']
+                          .toString()
+                          .split(',')
+                          .map((item) => {'title': item}),
+                    )
+                    : []
+                : [],
+      };
+    }).toList();
+  }
+
+  /// Delete orders for a specific user
+  static Future<void> deleteOrdersForUser(String userId) async {
+    final db = await instance;
+    await db.delete('orders', where: 'user_id = ?', whereArgs: [userId]);
+  }
+
   static Future<void> close() async {
     if (_database != null) {
       await _database!.close();
       _database = null;
-      print('Database: Connection terminated successfully');
     }
   }
 
-  /// Clear all data (for testing/reset)
   static Future<void> clearAllData() async {
     final db = await instance;
     await db.execute('DELETE FROM sync_queue');
+    await db.execute('DELETE FROM orders');
     await db.execute('DELETE FROM cart_items');
     await db.execute('DELETE FROM diet_plans');
     await db.execute('DELETE FROM packages');
     await db.execute('DELETE FROM users');
-    print('Database: All data successfully cleared');
   }
 
-  /// Get database info for debugging
   static Future<Map<String, dynamic>> getDatabaseInfo() async {
     final db = await instance;
     final tables = await db.rawQuery(

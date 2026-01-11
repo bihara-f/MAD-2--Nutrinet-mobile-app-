@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/app_state.dart';
 import '../services/firebase_packages_service.dart';
+import '../services/network_data_service.dart';
+import '../database/package_repository.dart';
 import 'package_detail_page.dart';
 
 class PackageListPage extends StatefulWidget {
@@ -13,137 +15,172 @@ class PackageListPage extends StatefulWidget {
 
 class _PackageListPageState extends State<PackageListPage> {
   final FirebasePackagesService _packagesService = FirebasePackagesService();
+  final NetworkDataService _networkService = NetworkDataService();
+  final PackageRepository _packageRepo = PackageRepository();
+
+  List<Map<String, dynamic>> _packages = [];
+  bool _isLoading = true;
+  bool _isOnline = true;
 
   @override
   void initState() {
     super.initState();
-    // Initialize packages in Firebase on first run
-    print('PackageListPage: Initializing packages in Firebase...');
-    _packagesService.initializePackages();
+    _loadPackages();
+  }
+
+  Future<void> _loadPackages() async {
+    setState(() => _isLoading = true);
+
+    try {
+      // Try online first (Firebase or Network)
+      print('📦 Packages: Attempting to load from online sources...');
+      _packagesService.initializePackages();
+
+      // Try to fetch from network service (Firebase Hosting)
+      final networkPackages = await _networkService.fetchPackages();
+
+      if (networkPackages.isNotEmpty) {
+        setState(() {
+          _packages = networkPackages;
+          _isOnline = true;
+          _isLoading = false;
+        });
+
+        // Save to SQLite for offline use
+        for (var pkg in networkPackages) {
+          try {
+            await _packageRepo.insertPackage(pkg);
+          } catch (e) {}
+        }
+        return;
+      }
+    } catch (e) {
+      print('⚠️ Packages: Online load failed - $e');
+    }
+
+    // Fallback to SQLite (offline mode)
+    try {
+      print('📦 Packages: Loading from local SQLite database...');
+      final localPackages = await _packageRepo.getAllPackages();
+
+      setState(() {
+        _packages = localPackages;
+        _isOnline = false;
+        _isLoading = false;
+      });
+
+      print(
+        '✅ Packages: Loaded ${_packages.length} from SQLite (OFFLINE MODE)',
+      );
+    } catch (e) {
+      print('❌ Packages: Failed to load from SQLite - $e');
+      setState(() => _isLoading = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Our Packages',
-          style: TextStyle(color: Colors.white),
+        title: Row(
+          children: [
+            const Text('Our Packages', style: TextStyle(color: Colors.white)),
+            if (!_isOnline) ...[
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.orange,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.cloud_off, size: 12, color: Colors.white),
+                    SizedBox(width: 4),
+                    Text(
+                      'Offline',
+                      style: TextStyle(fontSize: 10, color: Colors.white),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
         ),
         backgroundColor: const Color.fromRGBO(7, 58, 74, 1),
         iconTheme: const IconThemeData(color: Colors.white),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: _loadPackages,
+            tooltip: 'Refresh',
+          ),
+        ],
       ),
-      body: StreamBuilder<List<Map<String, dynamic>>>(
-        stream: _packagesService.watchPackages(),
-        builder: (context, snapshot) {
-          // Loading state
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  CircularProgressIndicator(),
-                  SizedBox(height: 16),
-                  Text('Loading packages from Firebase...'),
-                ],
-              ),
-            );
-          }
-
-          // Error state
-          if (snapshot.hasError) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.error_outline, size: 48, color: Colors.red),
-                  SizedBox(height: 16),
-                  Text(
-                    'Error loading packages',
-                    style: TextStyle(color: colorScheme.error, fontSize: 16),
-                  ),
-                  SizedBox(height: 8),
-                  Text(
-                    '${snapshot.error}',
-                    style: TextStyle(color: Colors.grey, fontSize: 12),
-                    textAlign: TextAlign.center,
-                  ),
-                  SizedBox(height: 16),
-                  ElevatedButton.icon(
-                    onPressed: () {
-                      setState(() {}); // Trigger rebuild
-                    },
-                    icon: Icon(Icons.refresh),
-                    label: Text('Retry'),
-                  ),
-                ],
-              ),
-            );
-          }
-
-          // Get packages from stream
-          final packages = snapshot.data ?? [];
-          print(
-            '📦 PackageListPage: Received ${packages.length} packages from Firebase',
-          );
-
-          // Update app state with packages from Firebase (real-time)
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            final appState = Provider.of<AppState>(context, listen: false);
-            appState.setPackages(packages);
-          });
-
-          // Empty state
-          if (packages.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.inbox_outlined, size: 64, color: Colors.grey),
-                  SizedBox(height: 16),
-                  Text(
-                    'No packages available',
-                    style: TextStyle(color: Colors.grey, fontSize: 16),
-                  ),
-                  SizedBox(height: 8),
-                  Text(
-                    'Check back later for new packages',
-                    style: TextStyle(color: Colors.grey, fontSize: 12),
-                  ),
-                ],
-              ),
-            );
-          }
-
-          // Display packages in grid
-          return GridView.builder(
-            padding: const EdgeInsets.all(16),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 16,
-              mainAxisSpacing: 16,
-              childAspectRatio: 0.8,
-            ),
-            itemCount: packages.length,
-            itemBuilder: (context, index) {
-              final package = packages[index];
-              return PackageCard(
-                package: package,
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => PackageDetailPage(package: package),
+      body:
+          _isLoading
+              ? const Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    CircularProgressIndicator(),
+                    SizedBox(height: 16),
+                    Text('Loading packages...'),
+                  ],
+                ),
+              )
+              : _packages.isEmpty
+              ? Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.inbox_outlined, size: 64, color: Colors.grey),
+                    SizedBox(height: 16),
+                    Text(
+                      'No packages available',
+                      style: TextStyle(color: Colors.grey, fontSize: 16),
                     ),
+                    SizedBox(height: 8),
+                    Text(
+                      'Check back later for new packages',
+                      style: TextStyle(color: Colors.grey, fontSize: 12),
+                    ),
+                  ],
+                ),
+              )
+              : GridView.builder(
+                padding: const EdgeInsets.all(16),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 16,
+                  mainAxisSpacing: 16,
+                  childAspectRatio: 0.8,
+                ),
+                itemCount: _packages.length,
+                itemBuilder: (context, index) {
+                  final package = _packages[index];
+                  return PackageCard(
+                    package: package,
+                    onTap: () {
+                      // Update app state
+                      final appState = Provider.of<AppState>(
+                        context,
+                        listen: false,
+                      );
+                      appState.setPackages(_packages);
+
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder:
+                              (context) => PackageDetailPage(package: package),
+                        ),
+                      );
+                    },
                   );
                 },
-              );
-            },
-          );
-        },
-      ),
+              ),
     );
   }
 }

@@ -152,9 +152,16 @@ class _SignInPageState extends State<SignInPage> {
                   // Email field
                   TextFormField(
                     controller: _emailController,
+                    style: TextStyle(color: colorScheme.onSurface),
                     decoration: InputDecoration(
                       labelText: 'Email',
-                      prefixIcon: const Icon(Icons.email),
+                      labelStyle: TextStyle(
+                        color: colorScheme.onSurface.withOpacity(0.7),
+                      ),
+                      prefixIcon: Icon(
+                        Icons.email,
+                        color: colorScheme.onSurface.withOpacity(0.7),
+                      ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -183,14 +190,22 @@ class _SignInPageState extends State<SignInPage> {
                   TextFormField(
                     controller: _passwordController,
                     obscureText: _obscurePassword,
+                    style: TextStyle(color: colorScheme.onSurface),
                     decoration: InputDecoration(
                       labelText: 'Password',
-                      prefixIcon: const Icon(Icons.lock),
+                      labelStyle: TextStyle(
+                        color: colorScheme.onSurface.withOpacity(0.7),
+                      ),
+                      prefixIcon: Icon(
+                        Icons.lock,
+                        color: colorScheme.onSurface.withOpacity(0.7),
+                      ),
                       suffixIcon: IconButton(
                         icon: Icon(
                           _obscurePassword
                               ? Icons.visibility_off
                               : Icons.visibility,
+                          color: colorScheme.onSurface.withOpacity(0.7),
                         ),
                         onPressed: () {
                           setState(() {

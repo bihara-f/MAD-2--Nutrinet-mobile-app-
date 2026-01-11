@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import '../providers/app_state.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../utils/navigation_helper.dart';
 import '../services/firebase_cart_service.dart';
+import '../database/cart_repository.dart';
 
 class PackageDetailPage extends StatelessWidget {
   final Map<String, dynamic> package;
@@ -500,9 +500,9 @@ class PackageDetailPage extends StatelessWidget {
                     onPressed: () async {
                       // Use Firebase Cart Service for CRUD operations
                       final cartService = FirebaseCartService();
+                      final cartRepo = CartRepository();
 
                       try {
-                        // Extract price as double
                         double price = 0.0;
                         if (package['price'] != null) {
                           final priceStr = package['price'].toString();
@@ -515,14 +515,20 @@ class PackageDetailPage extends StatelessWidget {
                           }
                         }
 
-                        // Firebase CREATE operation - Add to cart
-                        await cartService.addToCart(
-                          packageId: package['id'] ?? 0,
-                          title: package['title'] ?? 'Unknown',
-                          price: price,
-                          imageUrl: package['image'] ?? '',
-                          quantity: 1,
-                        );
+                        try {
+                          await cartService.addToCart(
+                            packageId: package['id'] ?? 0,
+                            title: package['title'] ?? 'Unknown',
+                            price: price,
+                            imageUrl: package['image'] ?? '',
+                            quantity: 1,
+                          );
+                        } catch (e) {
+                          final userId =
+                              FirebaseAuth.instance.currentUser?.uid.hashCode ??
+                              0;
+                          await cartRepo.addToCart(userId, package);
+                        }
 
                         // Close dialog
                         if (context.mounted) {

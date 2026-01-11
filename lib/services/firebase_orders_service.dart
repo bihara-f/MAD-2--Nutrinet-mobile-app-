@@ -89,7 +89,11 @@ class FirebaseOrdersService {
           await _ordersRef
               .orderByChild('userId')
               .equalTo(_currentUser.uid)
-              .get();
+              .get()
+              .timeout(
+                const Duration(seconds: 5),
+                onTimeout: () => throw Exception('Offline - no connection'),
+              );
 
       if (!snapshot.exists) {
         print('Orders: No orders found for user ${_currentUser.email}');
