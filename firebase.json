@@ -1,1 +1,48 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"nutrinet-mad","appId":"1:868787192020:android:782597e9e8fe9ed0ab3b41","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"nutrinet-mad","configurations":{"android":"1:868787192020:android:782597e9e8fe9ed0ab3b41","ios":"1:868787192020:ios:4e733d863f4a25b6ab3b41","macos":"1:868787192020:ios:4e733d863f4a25b6ab3b41","web":"1:868787192020:web:5aa55486f1227bf6ab3b41","windows":"1:868787192020:web:3df5b7ae4e7d178dab3b41"}}}}}}
+{
+  "hosting": {
+    "public": "public",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "headers": [
+      {
+        "source": "**/*.json",
+        "headers": [
+          {
+            "key": "Access-Control-Allow-Origin",
+            "value": "*"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ]
+      }
+    ]
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "nutrinet-mad",
+          "appId": "1:868787192020:android:782597e9e8fe9ed0ab3b41",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "nutrinet-mad",
+          "configurations": {
+            "android": "1:868787192020:android:782597e9e8fe9ed0ab3b41",
+            "ios": "1:868787192020:ios:4e733d863f4a25b6ab3b41",
+            "macos": "1:868787192020:ios:4e733d863f4a25b6ab3b41",
+            "web": "1:868787192020:web:5aa55486f1227bf6ab3b41",
+            "windows": "1:868787192020:web:3df5b7ae4e7d178dab3b41"
+          }
+        }
+      }
+    }
+  }
+}

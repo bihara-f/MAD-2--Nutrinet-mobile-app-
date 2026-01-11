@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'dart:convert';
 import 'package:provider/provider.dart';
 import '../providers/app_state.dart';
-import '../services/api_service.dart';
 import 'diet_plan_detail_page.dart';
 
 class DietPlanListPage extends StatefulWidget {
@@ -28,17 +27,14 @@ class _DietPlanListPageState extends State<DietPlanListPage> {
     try {
       final appState = Provider.of<AppState>(context, listen: false);
 
-      // Try to load from API first
-      List<Map<String, dynamic>> plans = await ApiService.getDietPlans();
-
-      // If API fails, load from local JSON
-      if (plans.isEmpty) {
-        final String jsonString = await rootBundle.loadString(
-          'assets/data/diet_plans.json',
-        );
-        final List<dynamic> jsonData = json.decode(jsonString);
-        plans = jsonData.cast<Map<String, dynamic>>();
-      }
+      // Load diet plans from local JSON file
+      print('Diet Plans: Loading from local assets...');
+      final String jsonString = await rootBundle.loadString(
+        'assets/data/diet_plans.json',
+      );
+      final List<dynamic> jsonData = json.decode(jsonString);
+      List<Map<String, dynamic>> plans = jsonData.cast<Map<String, dynamic>>();
+      print('Diet Plans: Loaded ${plans.length} plans successfully');
 
       if (mounted) {
         setState(() {

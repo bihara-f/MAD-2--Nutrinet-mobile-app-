@@ -6,8 +6,6 @@ import 'package:sensors_plus/sensors_plus.dart';
 
 /// **Firebase Fitness Service - Hardware Features with Backend Integration**
 ///
-/// This service demonstrates MEANINGFUL hardware feature integration
-/// as required by MAD lecturer feedback:
 /// ✓ Pedometer → Saves daily step counts to Firebase
 /// ✓ GPS/Geolocator → Records workout locations with timestamps
 /// ✓ Battery → Logs battery drain during workouts
@@ -29,9 +27,7 @@ class FirebaseFitnessService {
   /// Fixed user ID since Firebase Auth is bypassed
   final String _userId = 'demo_user_001';
 
-  // ============================================================================
   // PEDOMETER / STEP COUNTER - Save daily steps to Firebase
-  // ============================================================================
 
   /// **CREATE**: Save today's step count to Firebase
   /// Path: /users/{userId}/fitness/steps/{date}
@@ -49,9 +45,9 @@ class FirebaseFitnessService {
         'updatedAt': DateTime.now().toIso8601String(),
       });
 
-      print('🚶 FITNESS: Step count saved - $steps steps on $today');
+      print('FITNESS: Step count saved - $steps steps on $today');
     } catch (e) {
-      print('❌ FITNESS: Failed to save steps - $e');
+      print('FITNESS: Failed to save steps - $e');
     }
   }
 
@@ -68,7 +64,7 @@ class FirebaseFitnessService {
       }
       return 0;
     } catch (e) {
-      print('❌ FITNESS: Failed to read steps - $e');
+      print('FITNESS: Failed to read steps - $e');
       return 0;
     }
   }
@@ -101,14 +97,12 @@ class FirebaseFitnessService {
       // Sort by date descending
       history.sort((a, b) => b['date'].compareTo(a['date']));
 
-      print('🚶 FITNESS: Step history loaded - ${history.length} days');
+      print('FITNESS: Step history loaded - ${history.length} days');
       return history;
     });
   }
 
-  // ============================================================================
   // GPS / GEOLOCATOR - Save workout locations to Firebase
-  // ============================================================================
 
   /// **CREATE**: Save workout location to Firebase
   /// Path: /users/{userId}/fitness/locations/{timestamp}
@@ -164,7 +158,7 @@ class FirebaseFitnessService {
       );
       return locationId;
     } catch (e) {
-      print('❌ GPS: Failed to save location - $e');
+      print('GPS: Failed to save location - $e');
       return null;
     }
   }
@@ -197,7 +191,7 @@ class FirebaseFitnessService {
         (a, b) => (b['timestamp'] as int).compareTo(a['timestamp'] as int),
       );
 
-      print('📍 GPS: Locations loaded - ${locations.length} points');
+      print('GPS: Locations loaded - ${locations.length} points');
       return locations;
     });
   }
@@ -208,15 +202,13 @@ class FirebaseFitnessService {
       await _database
           .child('users/$_userId/fitness/locations/$locationId')
           .remove();
-      print('📍 GPS: Location deleted - $locationId');
+      print('GPS: Location deleted - $locationId');
     } catch (e) {
-      print('❌ GPS: Failed to delete location - $e');
+      print('GPS: Failed to delete location - $e');
     }
   }
 
-  // ============================================================================
   // BATTERY MONITORING - Log battery levels during workouts
-  // ============================================================================
 
   /// **CREATE**: Save current battery level to Firebase
   /// Path: /users/{userId}/fitness/battery/{timestamp}
@@ -244,7 +236,7 @@ class FirebaseFitnessService {
 
       print('🔋 BATTERY: Level logged - $batteryLevel% ($batteryState)');
     } catch (e) {
-      print('❌ BATTERY: Failed to log level - $e');
+      print('BATTERY: Failed to log level - $e');
     }
   }
 
@@ -284,9 +276,7 @@ class FirebaseFitnessService {
         });
   }
 
-  // ============================================================================
   // SENSORS / ACCELEROMETER - Track movement intensity
-  // ============================================================================
 
   /// **CREATE**: Save movement intensity data
   /// Path: /users/{userId}/fitness/movement/{timestamp}
@@ -314,7 +304,7 @@ class FirebaseFitnessService {
         '🏃 MOVEMENT: Intensity logged - Magnitude: ${magnitude.toStringAsFixed(2)}',
       );
     } catch (e) {
-      print('❌ MOVEMENT: Failed to log intensity - $e');
+      print('MOVEMENT: Failed to log intensity - $e');
     }
   }
 
@@ -354,14 +344,12 @@ class FirebaseFitnessService {
             (a, b) => (a['timestamp'] as int).compareTo(b['timestamp'] as int),
           );
 
-          print('🏃 MOVEMENT: History loaded - ${history.length} readings');
+          print('MOVEMENT: History loaded - ${history.length} readings');
           return history;
         });
   }
 
-  // ============================================================================
   // WORKOUT SESSION TRACKING - Combine all features
-  // ============================================================================
 
   /// Start a workout session - activates all sensors
   StreamSubscription<AccelerometerEvent>? _accelerometerSubscription;
@@ -410,7 +398,7 @@ class FirebaseFitnessService {
       return workoutId;
     } catch (e) {
       _isWorkoutActive = false;
-      print('❌ WORKOUT: Failed to start - $e');
+      print('WORKOUT: Failed to start - $e');
       return 'Error starting workout';
     }
   }
@@ -450,15 +438,13 @@ class FirebaseFitnessService {
 
       print('💪 WORKOUT: Ended - ID: $workoutId, Steps: $finalStepCount');
     } catch (e) {
-      print('❌ WORKOUT: Failed to end - $e');
+      print('WORKOUT: Failed to end - $e');
     }
   }
 
   bool get isWorkoutActive => _isWorkoutActive;
 
-  // ============================================================================
   // CLEANUP
-  // ============================================================================
 
   void dispose() {
     _accelerometerSubscription?.cancel();

@@ -25,20 +25,23 @@ class DietPlanDetailPage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Hero Image
-            SizedBox(
-              height: 250,
-              width: double.infinity,
-              child: Image.asset(
-                plan['image'] ?? 'asset/diet-planner.jpg',
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) {
-                  return Container(
-                    color: Colors.grey[300],
-                    child: const Center(
-                      child: Icon(Icons.image_not_supported, size: 50),
-                    ),
-                  );
-                },
+            Flexible(
+              flex: 0,
+              child: SizedBox(
+                height: 250,
+                width: double.infinity,
+                child: Image.asset(
+                  plan['image'] ?? 'asset/diet-planner.jpg',
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) {
+                    return Container(
+                      color: Colors.grey[300],
+                      child: const Center(
+                        child: Icon(Icons.image_not_supported, size: 50),
+                      ),
+                    );
+                  },
+                ),
               ),
             ),
 

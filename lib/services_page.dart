@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'pages/fitness_tracking_page.dart';
 
 class ServicesPage extends StatelessWidget {
   const ServicesPage({super.key});
@@ -54,6 +55,29 @@ class ServicesPage extends StatelessWidget {
                     "training options that are guaranteed to get you moving and grooving. Our experienced team of trainers is "
                     "always on hand to guide you through every step of the way.",
                 imageLeft: false,
+              ),
+              const SizedBox(height: 16),
+              Center(
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const FitnessTrackingPage(),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.fitness_center),
+                  label: const Text('Track Your Workouts'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.deepOrange,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 12,
+                    ),
+                  ),
+                ),
               ),
               const SizedBox(height: 40),
 

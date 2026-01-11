@@ -3,6 +3,23 @@ import 'dart:async';
 import '../services/firebase_fitness_service.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 
+/// Fitness Tracking Page - Workout tracking with device capabilities
+///
+/// Device Capabilities Used:
+/// 1. ACCELEROMETER (sensors_plus) - Tracks movement intensity during workouts
+///    Purpose: Measure workout intensity and count steps based on movement
+///
+/// 2. GPS/GEOLOCATOR - Saves workout location coordinates
+///    Purpose: Track where users work out for location-based nutrition recommendations
+///
+/// 3. CAMERA - Available in Profile page for profile pictures
+///    Purpose: Users can take/upload photos to personalize their profile
+///
+/// Integration with Nutrition App:
+/// - Movement data helps calculate calorie burn
+/// - Step count determines activity level for meal plan recommendations
+/// - Location data can suggest nearby healthy food options (future feature)
+/// - All data synced with Firebase for personalized nutrition insights
 class FitnessTrackingPage extends StatefulWidget {
   const FitnessTrackingPage({super.key});
 
@@ -19,6 +36,12 @@ class _FitnessTrackingPageState extends State<FitnessTrackingPage> {
   StreamSubscription<AccelerometerEvent>? _accelerometerSubscription;
   bool _isTracking = false;
   String? _currentWorkoutId;
+
+  // Accelerometer visual feedback
+  double _accelerometerX = 0;
+  double _accelerometerY = 0;
+  double _accelerometerZ = 0;
+  double _movementIntensity = 0;
 
   @override
   void initState() {
@@ -47,14 +70,17 @@ class _FitnessTrackingPageState extends State<FitnessTrackingPage> {
       _currentWorkoutId = workoutId;
     });
 
-    // Simulate step counting (increment every second)
-    _stepTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (mounted && _isTracking) {
+    // Track steps based on accelerometer movement intensity
+    // Only increment when significant movement detected
+    _stepTimer = Timer.periodic(const Duration(seconds: 2), (timer) {
+      if (mounted && _isTracking && _movementIntensity > 5) {
         setState(() {
-          _stepCount += (5 + (timer.tick % 3)); // Simulate 5-7 steps per second
+          // Increment based on movement intensity
+          int stepsToAdd = (_movementIntensity / 5).round();
+          _stepCount += stepsToAdd.clamp(1, 3);
         });
 
-        // Save to Firebase every 10 seconds
+        // Save to Firebase every 20 seconds
         if (timer.tick % 10 == 0) {
           _fitnessService.saveStepCount(_stepCount);
         }
@@ -67,6 +93,16 @@ class _FitnessTrackingPageState extends State<FitnessTrackingPage> {
       final magnitude =
           (event.x * event.x + event.y * event.y + event.z * event.z).abs();
 
+      // Update visual feedback
+      if (mounted) {
+        setState(() {
+          _accelerometerX = event.x;
+          _accelerometerY = event.y;
+          _accelerometerZ = event.z;
+          _movementIntensity = magnitude;
+        });
+      }
+
       // Log significant movement changes
       if ((magnitude - lastMagnitude).abs() > 5) {
         _fitnessService.logMovementIntensity(event.x, event.y, event.z);
@@ -74,14 +110,16 @@ class _FitnessTrackingPageState extends State<FitnessTrackingPage> {
       }
     });
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          '🏃 Workout started! Tracking steps, GPS, battery, and movement',
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            '🏃 Workout started! Tracking movement with accelerometer and GPS',
+          ),
+          backgroundColor: Colors.green,
         ),
-        backgroundColor: Colors.green,
-      ),
-    );
+      );
+    }
   }
 
   void _stopTracking() {
@@ -103,12 +141,14 @@ class _FitnessTrackingPageState extends State<FitnessTrackingPage> {
     // Save final step count
     _fitnessService.saveStepCount(_stepCount);
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('✅ Workout completed! $_stepCount steps recorded'),
-        backgroundColor: Colors.blue,
-      ),
-    );
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('✅ Workout completed! $_stepCount steps recorded'),
+          backgroundColor: Colors.blue,
+        ),
+      );
+    }
   }
 
   @override
@@ -240,6 +280,150 @@ class _FitnessTrackingPageState extends State<FitnessTrackingPage> {
               ),
             ),
 
+            // Info Card explaining capabilities
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.blue[50],
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.blue[200]!),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.info_outline, color: Colors.blue[700]),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Device Capabilities in Use',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.blue[900],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  _buildCapabilityRow(
+                    Icons.sensors,
+                    'Accelerometer',
+                    'Detects movement intensity',
+                  ),
+                  const SizedBox(height: 8),
+                  _buildCapabilityRow(
+                    Icons.location_on,
+                    'GPS',
+                    'Tracks workout location',
+                  ),
+                  const SizedBox(height: 8),
+                  _buildCapabilityRow(
+                    Icons.wifi,
+                    'Network',
+                    'Syncs data to Firebase',
+                  ),
+                ],
+              ),
+            ),
+
+            // Accelerometer Sensor Display - Visual Feedback
+            if (_isTracking)
+              Container(
+                margin: const EdgeInsets.symmetric(horizontal: 16),
+                child: _buildHistoryCard(
+                  title: 'Movement Sensors (Accelerometer)',
+                  icon: Icons.sensors,
+                  color: Colors.purple,
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      children: [
+                        // Movement intensity indicator
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text(
+                              'Movement Intensity:',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: _getIntensityColor(),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                _getIntensityLevel(),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 20),
+                        // X, Y, Z axis display
+                        _buildAxisDisplay(
+                          'X-Axis',
+                          _accelerometerX,
+                          Colors.red,
+                        ),
+                        const SizedBox(height: 12),
+                        _buildAxisDisplay(
+                          'Y-Axis',
+                          _accelerometerY,
+                          Colors.green,
+                        ),
+                        const SizedBox(height: 12),
+                        _buildAxisDisplay(
+                          'Z-Axis',
+                          _accelerometerZ,
+                          Colors.blue,
+                        ),
+                        const SizedBox(height: 16),
+                        // Info text
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.purple[50],
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.info_outline,
+                                color: Colors.purple[700],
+                                size: 20,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Real-time data from device accelerometer sensor',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.purple[700],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+
             // Step History Card
             _buildHistoryCard(
               title: 'Step History',
@@ -265,7 +449,7 @@ class _FitnessTrackingPageState extends State<FitnessTrackingPage> {
                   return ListView.builder(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
-                    itemCount: history.length > 7 ? 7 : history.length,
+                    itemCount: history.length > 3 ? 3 : history.length,
                     itemBuilder: (context, index) {
                       final data = history[index];
                       return ListTile(
@@ -334,7 +518,7 @@ class _FitnessTrackingPageState extends State<FitnessTrackingPage> {
                   return ListView.builder(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
-                    itemCount: locations.length > 5 ? 5 : locations.length,
+                    itemCount: locations.length > 3 ? 3 : locations.length,
                     itemBuilder: (context, index) {
                       final loc = locations[index];
                       return ListTile(
@@ -352,70 +536,6 @@ class _FitnessTrackingPageState extends State<FitnessTrackingPage> {
                               () => _fitnessService.deleteWorkoutLocation(
                                 loc['locationId'],
                               ),
-                        ),
-                      );
-                    },
-                  );
-                },
-              ),
-            ),
-
-            // Battery Monitoring Card
-            _buildHistoryCard(
-              title: 'Battery Monitoring',
-              icon: Icons.battery_charging_full,
-              color: Colors.orange,
-              child: StreamBuilder<List<Map<String, dynamic>>>(
-                stream: _fitnessService.watchBatteryHistory(hours: 24),
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-
-                  if (!snapshot.hasData || snapshot.data!.isEmpty) {
-                    return Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        children: [
-                          const Text('No battery data yet'),
-                          const SizedBox(height: 12),
-                          ElevatedButton.icon(
-                            onPressed: () {
-                              _fitnessService.logBatteryLevel();
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('🔋 Battery level logged!'),
-                                  backgroundColor: Colors.orange,
-                                ),
-                              );
-                            },
-                            icon: const Icon(Icons.battery_saver),
-                            label: const Text('Log Battery Now'),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.orange,
-                              foregroundColor: Colors.white,
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }
-
-                  final history = snapshot.data!;
-                  return ListView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: history.length > 5 ? 5 : history.length,
-                    itemBuilder: (context, index) {
-                      final data = history[index];
-                      return ListTile(
-                        leading: Icon(
-                          Icons.battery_full,
-                          color: data['level'] > 50 ? Colors.green : Colors.red,
-                        ),
-                        title: Text('${data['level']}% - ${data['state']}'),
-                        subtitle: Text(
-                          data['dateTime'].toString().split('.')[0],
                         ),
                       );
                     },
@@ -573,6 +693,91 @@ class _FitnessTrackingPageState extends State<FitnessTrackingPage> {
           child,
         ],
       ),
+    );
+  }
+
+  // Helper methods for accelerometer visual feedback
+  Color _getIntensityColor() {
+    if (_movementIntensity < 10) return Colors.green;
+    if (_movementIntensity < 20) return Colors.orange;
+    return Colors.red;
+  }
+
+  String _getIntensityLevel() {
+    if (_movementIntensity < 10) return 'Light';
+    if (_movementIntensity < 20) return 'Moderate';
+    return 'Intense';
+  }
+
+  Widget _buildAxisDisplay(String label, double value, Color color) {
+    return Row(
+      children: [
+        SizedBox(
+          width: 60,
+          child: Text(
+            label,
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+          ),
+        ),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: LinearProgressIndicator(
+                      value: (value.abs() / 20).clamp(0.0, 1.0),
+                      backgroundColor: Colors.grey[200],
+                      valueColor: AlwaysStoppedAnimation<Color>(color),
+                      minHeight: 10,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  SizedBox(
+                    width: 60,
+                    child: Text(
+                      value.toStringAsFixed(2),
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: color,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCapabilityRow(IconData icon, String title, String description) {
+    return Row(
+      children: [
+        Icon(icon, size: 20, color: Colors.blue[700]),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
+              ),
+              Text(
+                description,
+                style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

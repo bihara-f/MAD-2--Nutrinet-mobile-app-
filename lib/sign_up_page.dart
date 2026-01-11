@@ -354,13 +354,25 @@ class _SignUpPageState extends State<SignUpPage> {
                             await _authService.updateDisplayName(name);
                           }
 
-                          // On success, AuthGate will automatically navigate to HomePage
+                          // Navigate to HomePage on successful registration
                           if (mounted) {
+                            // Show success message
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text('✅ Registration successful!'),
+                                content: Text(
+                                  '✅ Registration successful! Welcome to NutriNet!',
+                                ),
                                 backgroundColor: Colors.green,
+                                duration: Duration(seconds: 1),
                               ),
+                            );
+
+                            // Navigate to HomePage and remove all previous routes
+                            Navigator.of(context).pushAndRemoveUntil(
+                              MaterialPageRoute(
+                                builder: (context) => const HomePage(),
+                              ),
+                              (route) => false,
                             );
                           }
                         } catch (e) {

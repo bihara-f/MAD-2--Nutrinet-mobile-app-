@@ -1,6 +1,5 @@
 import 'dart:convert';
 import '../database/app_database.dart';
-import '../services/api_service.dart';
 import '../services/firebase_rtdb_service.dart';
 import '../database/package_repository.dart';
 import '../database/diet_plan_repository.dart';
@@ -39,8 +38,6 @@ class SyncService {
     final results = <String, dynamic>{};
 
     try {
-      print('Starting full sync...');
-
       // 1. Check server availability
       final serverAvailable = await _checkServerConnection();
       if (!serverAvailable) {
@@ -61,13 +58,10 @@ class SyncService {
 
       // 5. Clean up sync queue
       await _cleanupSyncQueue();
-
-      print('Full sync completed successfully');
       results['success'] = true;
       results['message'] = 'Sync completed successfully';
       results['timestamp'] = _lastSyncTime!.toIso8601String();
     } catch (e) {
-      print('Sync failed: $e');
       results['success'] = false;
       results['message'] = 'Sync failed: $e';
     } finally {
@@ -116,12 +110,10 @@ class SyncService {
   // Private methods
   Future<bool> _checkServerConnection() async {
     try {
-      // Simple server health check
-      final response = await ApiService.login('test@test.com', 'test');
-      return response['success'] !=
-          null; // Server responded, even if login failed
+      // Check Firebase Realtime Database connection by reading a test path
+      final testSnapshot = await _firebaseService.getPackages().get();
+      return true;
     } catch (e) {
-      print('Server connection check failed: $e');
       return false;
     }
   }
@@ -136,9 +128,6 @@ class SyncService {
       where: 'sync_status = ?',
       whereArgs: [SyncStatus.pending.name],
     );
-
-    print('Found ${syncItems.length} items to sync');
-
     if (syncItems.isEmpty) {
       return {'message': 'No pending changes to upload'};
     }
@@ -179,7 +168,6 @@ class SyncService {
           failed++;
         }
       } catch (e) {
-        print('Failed to sync item ${item['id']}: $e');
         failed++;
       }
     }
@@ -209,11 +197,9 @@ class SyncService {
           return await _syncCartItem(operation, recordId, data);
 
         default:
-          print('Unknown table for sync: $tableName');
           return false;
       }
     } catch (e) {
-      print('Error processing sync item: $e');
       return false;
     }
   }
@@ -225,8 +211,6 @@ class SyncService {
   ) async {
     // This would typically make API calls to your Laravel backend
     // For now, we'll simulate the sync
-    print('Syncing package $operation: $recordId');
-
     // Simulate API call delay
     await Future.delayed(const Duration(milliseconds: 500));
 
@@ -243,7 +227,6 @@ class SyncService {
     String recordId,
     Map<String, dynamic>? data,
   ) async {
-    print('Syncing diet plan $operation: $recordId');
     await Future.delayed(const Duration(milliseconds: 500));
     return true;
   }
@@ -253,7 +236,6 @@ class SyncService {
     String recordId,
     Map<String, dynamic>? data,
   ) async {
-    print('Syncing cart item $operation: $recordId');
     await Future.delayed(const Duration(milliseconds: 500));
     return true;
   }
@@ -264,9 +246,6 @@ class SyncService {
     try {
       // In a real implementation, you would call your Laravel API
       // to get updates since the last sync time
-
-      print('Downloading server updates...');
-
       // Simulate downloading packages
       final packageResult = await _downloadPackageUpdates();
       results['packages'] = packageResult;
@@ -279,7 +258,6 @@ class SyncService {
       final cartResult = await _downloadCartUpdates();
       results['cart'] = cartResult;
     } catch (e) {
-      print('Error downloading updates: $e');
       rethrow;
     }
 
@@ -334,8 +312,6 @@ class SyncService {
       where: 'sync_status = ? AND created_at < ?',
       whereArgs: [SyncStatus.completed.name, cutoffDate.toIso8601String()],
     );
-
-    print('Sync queue cleanup completed');
   }
 
   // Manual sync trigger methods
@@ -355,8 +331,6 @@ class SyncService {
       'sync_status': SyncStatus.pending.name,
       'created_at': DateTime.now().toIso8601String(),
     });
-
-    print('Added to sync queue: $tableName $operation $recordId');
   }
 
   // Get sync statistics
@@ -393,8 +367,6 @@ class SyncService {
       where: 'sync_status = ?',
       whereArgs: [SyncStatus.failed.name],
     );
-
-    print('Reset $result failed sync items for retry');
     return result;
   }
 
@@ -406,11 +378,8 @@ class SyncService {
       final dietPlans = await _dietPlanRepo.getAllDietPlans();
 
       await _firebaseService.syncDietPlansToFirebase(dietPlans);
-
-      print('Synced ${dietPlans.length} diet plans to Firebase');
       return {'success': true, 'count': dietPlans.length};
     } catch (e) {
-      print('Failed to sync diet plans to Firebase: $e');
       return {'success': false, 'error': e.toString()};
     }
   }
@@ -421,11 +390,8 @@ class SyncService {
       final packages = await _packageRepo.getAllPackages();
 
       await _firebaseService.syncPackagesToFirebase(packages);
-
-      print('Synced ${packages.length} packages to Firebase');
       return {'success': true, 'count': packages.length};
     } catch (e) {
-      print('Failed to sync packages to Firebase: $e');
       return {'success': false, 'error': e.toString()};
     }
   }
@@ -437,10 +403,8 @@ class SyncService {
   ) async {
     try {
       await _firebaseService.addUser(userId, userData);
-      print('User $userId saved to Firebase');
       return {'success': true};
     } catch (e) {
-      print('Failed to save user to Firebase: $e');
       return {'success': false, 'error': e.toString()};
     }
   }
@@ -455,8 +419,6 @@ class SyncService {
     final results = <String, dynamic>{};
 
     try {
-      print('Starting Firebase RTDB sync...');
-
       // Sync diet plans
       final dietResult = await syncDietPlansToFirebase();
       results['diet_plans'] = dietResult;
@@ -469,10 +431,7 @@ class SyncService {
       results['success'] = true;
       results['message'] = 'Firebase sync completed';
       results['timestamp'] = _lastSyncTime!.toIso8601String();
-
-      print('Firebase sync completed successfully');
     } catch (e) {
-      print('Firebase sync failed: $e');
       results['success'] = false;
       results['message'] = 'Firebase sync failed: $e';
     } finally {

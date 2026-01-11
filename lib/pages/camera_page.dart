@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:signup_app/services/firebase_camera_service.dart';
 import 'dart:io';
 
@@ -79,16 +80,21 @@ class _CameraPageState extends State<CameraPage> {
 
     try {
       setState(() => _isUploading = true);
-      
+
       // Capture photo
       final XFile image = await _cameraController!.takePicture();
       setState(() {
         _capturedImagePath = image.path;
       });
 
-      // Save to permanent storage
-      const userId = 'demo_user_001'; // Using demo user
-      
+      // Get authenticated user
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) {
+        throw Exception('No user logged in');
+      }
+
+      print('📸 Camera: Captured photo for user ${user.email}');
+
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Row(
@@ -109,16 +115,19 @@ class _CameraPageState extends State<CameraPage> {
           duration: Duration(seconds: 2),
         ),
       );
-      
+
       final permanentPath = await _cameraService.saveProfilePicturePermanently(
         image.path,
-        userId,
+        user.uid,
       );
-      
+
       if (permanentPath != null) {
         // Save path to database
-        await _cameraService.saveProfilePicturePath(userId, permanentPath);
-        
+        await _cameraService.saveProfilePicturePath(user.uid, permanentPath);
+
+        print('Camera: Profile picture saved to $permanentPath');
+        print('Camera: Metadata saved to Firebase Database');
+
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
@@ -144,10 +153,7 @@ class _CameraPageState extends State<CameraPage> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error: $e'),
-            backgroundColor: Colors.red,
-          ),
+          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
         );
       }
     } finally {
@@ -317,21 +323,27 @@ class _CameraPageState extends State<CameraPage> {
                           ],
                         ),
                         child: InkWell(
-                          onTap: _isCameraInitialized && !_isUploading ? _takePicture : null,
+                          onTap:
+                              _isCameraInitialized && !_isUploading
+                                  ? _takePicture
+                                  : null,
                           borderRadius: BorderRadius.circular(40),
-                          child: _isUploading 
-                            ? const Padding(
-                                padding: EdgeInsets.all(20),
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 3,
-                                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                                ),
-                              )
-                            : const Icon(
-                                Icons.camera_alt,
-                                color: Colors.white,
-                                size: 35,
-                              ),
+                          child:
+                              _isUploading
+                                  ? const Padding(
+                                    padding: EdgeInsets.all(20),
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 3,
+                                      valueColor: AlwaysStoppedAnimation<Color>(
+                                        Colors.white,
+                                      ),
+                                    ),
+                                  )
+                                  : const Icon(
+                                    Icons.camera_alt,
+                                    color: Colors.white,
+                                    size: 35,
+                                  ),
                         ),
                       ),
 

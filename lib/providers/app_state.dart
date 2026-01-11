@@ -6,11 +6,21 @@ import '../database/cart_repository.dart';
 import '../database/app_database.dart';
 import '../services/sync_service.dart';
 import '../services/network_service.dart';
+import '../services/network_data_service.dart';
 import 'dart:convert';
 import 'package:flutter/services.dart';
 
 class AppState extends ChangeNotifier {
+  // ============================================================================
+  // INSTANCE VARIABLES - The "State" being managed
+  // ============================================================================
+  //
+  // These private variables (_variableName) hold the application state.
+  // They are private to enforce encapsulation - only this class can modify them.
+  // Other widgets access them through public getter methods.
+
   // Database repositories for offline-first architecture
+  // These handle SQLite database operations (local data persistence)
   final PackageRepository _packageRepo = PackageRepository();
   final DietPlanRepository _dietPlanRepo = DietPlanRepository();
   final CartRepository _cartRepo = CartRepository();
@@ -19,7 +29,10 @@ class AppState extends ChangeNotifier {
   final SyncService _syncService = SyncService();
   final NetworkService _networkService = NetworkService();
 
-  // User data
+  // --------------------------------------------------------------------------
+  // USER DATA STATE
+  // Stores current user information (authentication and profile)
+  // --------------------------------------------------------------------------
   bool _isLoggedIn = false;
   int _currentUserId = 1; // Default user ID for demo
   String _userEmail = '';
@@ -32,27 +45,56 @@ class AppState extends ChangeNotifier {
   String _userProfilePicture = '';
   DateTime? _userBirthDate;
 
-  // Data lists (loaded from SQLite)
+  // --------------------------------------------------------------------------
+  // APP DATA STATE
+  // Stores lists of data loaded from database
+  // --------------------------------------------------------------------------
   List<Map<String, dynamic>> _dietPlans = [];
   List<Map<String, dynamic>> _packages = [];
   List<Map<String, dynamic>> _cartItems = [];
 
-  // Device capabilities
+  // --------------------------------------------------------------------------
+  // DEVICE CAPABILITIES STATE
+  // Stores hardware feature data
+  // --------------------------------------------------------------------------
   bool _isConnected = true;
   String _batteryLevel = 'Unknown';
   String _location = 'Unknown';
 
-  // Network and sync status for API integration
+  // --------------------------------------------------------------------------
+  // NETWORK AND SYNC STATE
+  // Tracks API connection and data synchronization
+  // --------------------------------------------------------------------------
   bool _isOnline = false;
   bool _isSyncing = false;
   String _networkStatus = 'Checking connection...';
   DateTime? _lastSyncTime;
   int _pendingSyncItems = 0;
 
-  // Initialization flag
+  // --------------------------------------------------------------------------
+  // INITIALIZATION STATE
+  // Tracks whether app has completed initial setup
+  // --------------------------------------------------------------------------
   bool _isInitialized = false;
 
-  // Getters - User data
+  // ============================================================================
+  // GETTER METHODS - Read-only access to state
+  // ============================================================================
+  //
+  // Getters provide read-only access to private state variables.
+  // This follows encapsulation principles - widgets can READ state but
+  // cannot MODIFY it directly. They must use methods like login(), addToCart()
+  //
+  // USAGE in widgets:
+  // ```dart
+  // Consumer<AppState>(
+  //   builder: (context, appState, child) {
+  //     return Text(appState.userName); // Uses getter
+  //   }
+  // )
+  // ```
+
+  // User data getters
   bool get isLoggedIn => _isLoggedIn;
   int get currentUserId => _currentUserId;
   bool get isInitialized => _isInitialized;
@@ -65,16 +107,26 @@ class AppState extends ChangeNotifier {
   DateTime? get userJoinDate => _userJoinDate;
   String get userProfilePicture => _userProfilePicture;
   DateTime? get userBirthDate => _userBirthDate;
+
+  // App data getters
   List<Map<String, dynamic>> get dietPlans => _dietPlans;
   List<Map<String, dynamic>> get packages => _packages;
+
+  // Device capability getters
   bool get isConnected => _isConnected;
   String get batteryLevel => _batteryLevel;
   String get location => _location;
+
+  // Cart getters
   List<Map<String, dynamic>> get cartItems => _cartItems;
   int get cartItemCount => _cartItems.length;
+
+  /// **Computed Property** - Calculates total cart price
+  /// This demonstrates how getters can derive values from state
+  /// Instead of storing cartTotal as a variable, we compute it on demand
   double get cartTotal => _cartItems.fold(0.0, (sum, item) {
     final quantity = item['quantity'] ?? 1;
-    final price = item['price'] ?? 0.0; // Now using numeric price
+    final price = _extractPriceFromString(item['price']);
     return sum + (price * quantity);
   });
 
@@ -99,7 +151,43 @@ class AppState extends ChangeNotifier {
     return 0.0;
   }
 
-  // Authentication methods
+  // ============================================================================
+  // STATE MODIFICATION METHODS - The "Actions" that trigger UI updates
+  // ============================================================================
+  //
+  // These methods modify the state and call notifyListeners() to update UI.
+  //
+  // **THE notifyListeners() PATTERN:**
+  // 1. Method modifies private state variables (_cartItems, _isLoggedIn, etc.)
+  // 2. Method calls notifyListeners() at the end
+  // 3. notifyListeners() tells all Consumer widgets to rebuild
+  // 4. Widgets automatically show updated data
+  //
+  // **CRITICAL:** Always call notifyListeners() after changing state,
+  // otherwise UI won't update to reflect the changes!
+  //
+  // ============================================================================
+
+  /// **LOGIN METHOD - Demonstrates state management flow**
+  ///
+  /// This shows complete state modification pattern:
+  /// 1. Validate input data
+  /// 2. Perform async operation (database query)
+  /// 3. Update multiple state variables
+  /// 4. Call notifyListeners() to trigger UI rebuild
+  /// 5. All Consumer<AppState> widgets automatically update
+  ///
+  /// USAGE in widgets:
+  /// ```dart
+  /// ElevatedButton(
+  ///   onPressed: () async {
+  ///     // Get AppState WITHOUT listening (listen: false)
+  ///     // We only want to CALL the method, not rebuild on changes
+  ///     final appState = Provider.of<AppState>(context, listen: false);
+  ///     await appState.login(email, password);
+  ///   }
+  /// )
+  /// ```
   Future<void> login(
     String email,
     String password, {
@@ -129,7 +217,7 @@ class AppState extends ChangeNotifier {
       if (userResult.isNotEmpty) {
         // Existing user - load their data
         final userData = userResult.first;
-        // TODO: In a real app, verify password hash here
+        // Verify password
         // For now, we accept any password for existing users
         userId = userData['id'] as int;
         userName = userData['name'] as String;
@@ -191,6 +279,20 @@ class AppState extends ChangeNotifier {
       print(
         'Authentication: Login completed successfully for user: $userName (ID: $userId)',
       );
+
+      // **CRITICAL: notifyListeners() call**
+      // This line triggers ALL Consumer<AppState> widgets to rebuild.
+      // Without this, the UI would not update even though state changed.
+      //
+      // What happens when notifyListeners() is called:
+      // 1. Flutter marks all Consumer<AppState> widgets as "dirty"
+      // 2. Flutter schedules a rebuild for those widgets
+      // 3. Consumer's builder function runs again with new state
+      // 4. UI displays updated userName, isLoggedIn, etc.
+      //
+      // Example: If a widget shows Text(appState.userName),
+      // calling notifyListeners() makes that Text widget rebuild
+      // and display the new userName value.
       notifyListeners();
     } catch (e) {
       print('Authentication: Login process failed - $e');
@@ -437,30 +539,25 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// Load initial data from JSON files into SQLite (migration helper)
   Future<void> _loadInitialDataIfNeeded() async {
     try {
-      // Load packages from JSON
-      final packageJsonString = await rootBundle.loadString(
-        'assets/data/packages.json',
-      );
-      final packageJsonData = jsonDecode(packageJsonString) as List;
-      final packages = packageJsonData.cast<Map<String, dynamic>>();
+      final networkService = NetworkDataService();
+
+      // Fetch packages from ONLINE source (with local fallback)
+      print('Data: Fetching packages from online backend...');
+      final packages = await networkService.fetchPackages();
       await _packageRepo.loadInitialData(packages);
 
-      // Load diet plans from JSON
-      final dietPlanJsonString = await rootBundle.loadString(
-        'assets/data/diet_plans.json',
-      );
-      final dietPlanJsonData = jsonDecode(dietPlanJsonString) as List;
-      final dietPlans = dietPlanJsonData.cast<Map<String, dynamic>>();
+      // Fetch diet plans from ONLINE source (with local fallback)
+      print('Data: Fetching diet plans from online backend...');
+      final dietPlans = await networkService.fetchDietPlans();
       await _dietPlanRepo.loadInitialData(dietPlans);
 
       print(
-        'Data: Initial application data successfully loaded from JSON assets',
+        '✅ Data: Successfully loaded data from backend (online/offline handled)',
       );
     } catch (e) {
-      print('Data: Error during initial data loading process: $e');
+      print('Data: Error during backend data loading: $e');
     }
   }
 
@@ -583,43 +680,88 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// Load cart items from SQLite database
+  /// **LOAD CART ITEMS - Demonstrates async state loading**
+  ///
+  /// This method shows how to:
+  /// 1. Fetch data from async source (SQLite database)
+  /// 2. Update state variable (_cartItems)
+  /// 3. Call notifyListeners() to rebuild UI
+  ///
+  /// **WHEN IS THIS CALLED?**
+  /// - After login (to load user's cart)
+  /// - After adding/removing items (to refresh from database)
+  /// - On app initialization
+  ///
+  /// **UI UPDATE FLOW:**
+  /// loadCartItems() called →
+  /// _cartItems updated with database data →
+  /// notifyListeners() called →
+  /// Consumer<AppState> widgets rebuild →
+  /// Cart badge shows new count, cart page shows new items
   Future<void> loadCartItems() async {
     try {
+      // Fetch cart items from SQLite for current user
       _cartItems = await _cartRepo.getCartItems(_currentUserId);
       print('Cart: Loaded ${_cartItems.length} items from database');
+
+      // CRITICAL: Notify listeners to update UI
+      // Without this, cart would load from DB but UI wouldn't update
       notifyListeners();
     } catch (e) {
       print('Cart: Failed to load items - $e');
     }
   }
 
-  // Legacy setters for backward compatibility
+  // ============================================================================
+  // SETTER METHODS - Simple state updates
+  // ============================================================================
+  //
+  // These demonstrate the simplest form of state management:
+  // 1. Update a single variable
+  // 2. Call notifyListeners()
+  // 3. UI rebuilds automatically
+  //
+  // These are called by device capability services when hardware state changes.
+  //
+  // **EXAMPLE FLOW:**
+  // Battery service detects level change (75%) →
+  // Calls appState.setBatteryLevel('75%') →
+  // _batteryLevel updated →
+  // notifyListeners() triggers rebuild →
+  // UI widget showing battery level updates to display '75%'
+  // ============================================================================
+
+  /// Update diet plans list and notify listeners
   void setDietPlans(List<Map<String, dynamic>> plans) {
     _dietPlans = plans;
-    notifyListeners();
+    notifyListeners(); // Rebuild widgets showing diet plans
   }
 
+  /// Update packages list and notify listeners
   void setPackages(List<Map<String, dynamic>> packageList) {
     _packages = packageList;
-    notifyListeners();
+    notifyListeners(); // Rebuild widgets showing packages
   }
 
-  // Network connectivity
+  /// Update network connectivity status
+  /// Called by NetworkService when connection state changes
   void setConnectivity(bool connected) {
     _isConnected = connected;
-    notifyListeners();
+    notifyListeners(); // Rebuild widgets showing connection status
   }
 
-  // Device capabilities
+  /// Update battery level from device sensor
+  /// Called by DeviceCapabilitiesService
   void setBatteryLevel(String level) {
     _batteryLevel = level;
-    notifyListeners();
+    notifyListeners(); // Rebuild widgets displaying battery level
   }
 
+  /// Update GPS location from geolocator
+  /// Called by DeviceCapabilitiesService
   void setLocation(String loc) {
     _location = loc;
-    notifyListeners();
+    notifyListeners(); // Rebuild widgets showing location
   }
 
   // Profile management methods

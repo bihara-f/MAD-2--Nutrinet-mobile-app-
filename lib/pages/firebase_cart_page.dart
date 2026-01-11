@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/firebase_cart_service.dart';
+import '../services/firebase_orders_service.dart';
 
 /// Cart Page - Shopping Cart with Real-Time Updates
 ///
@@ -940,61 +941,94 @@ class _PaymentPageState extends State<PaymentPage> {
 
     setState(() => _isProcessing = true);
 
-    // Simulate order processing
-    await Future.delayed(const Duration(seconds: 2));
+    try {
+      // Create order in Firebase
+      final ordersService = FirebaseOrdersService();
+      final orderId = await ordersService.createOrder(
+        cartItems: widget.cartItems,
+        totalAmount: _totalAmount,
+        deliveryAddress: _addressController.text,
+        phone: _phoneController.text,
+        paymentMethod: _paymentMethod,
+      );
 
-    if (!mounted) return;
+      // Simulate payment processing
+      await Future.delayed(const Duration(seconds: 1));
 
-    // Clear cart after successful order
-    final cartService = FirebaseCartService();
-    await cartService.clearCart();
+      if (!mounted) return;
 
-    if (!mounted) return;
+      // Clear cart after successful order
+      final cartService = FirebaseCartService();
+      await cartService.clearCart();
 
-    // Show success and navigate back
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder:
-          (context) => AlertDialog(
-            title: const Row(
-              children: [
-                Icon(Icons.check_circle, color: Colors.green, size: 32),
-                SizedBox(width: 12),
-                Text('Order Placed!'),
-              ],
-            ),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Your order has been placed successfully!'),
-                const SizedBox(height: 16),
-                Text('Total: LKR ${_totalAmount.toStringAsFixed(2)}'),
-                Text('Payment: $_paymentMethod'),
-                const SizedBox(height: 8),
-                const Text(
-                  'You will receive a confirmation email shortly.',
-                  style: TextStyle(fontSize: 12, color: Colors.grey),
-                ),
-              ],
-            ),
-            actions: [
-              ElevatedButton(
-                onPressed: () {
-                  Navigator.of(context).pop(); // Close dialog
-                  Navigator.of(context).pop(); // Close payment page
-                  Navigator.of(context).pop(); // Close cart page
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color.fromRGBO(7, 58, 74, 1),
-                ),
-                child: const Text('Continue Shopping'),
+      if (!mounted) return;
+
+      // Show success and navigate back
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder:
+            (context) => AlertDialog(
+              title: const Row(
+                children: [
+                  Icon(Icons.check_circle, color: Colors.green, size: 32),
+                  SizedBox(width: 12),
+                  Text('Order Placed!'),
+                ],
               ),
-            ],
-          ),
-    );
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Your order has been placed successfully!'),
+                  const SizedBox(height: 16),
+                  Text('Order ID: ${orderId.substring(0, 8).toUpperCase()}'),
+                  Text('Total: LKR ${_totalAmount.toStringAsFixed(2)}'),
+                  Text('Payment: $_paymentMethod'),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'You will receive a confirmation email shortly.',
+                    style: TextStyle(fontSize: 12, color: Colors.grey),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Check Orders History to track your order.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF0993A3),
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                ElevatedButton(
+                  onPressed: () {
+                    Navigator.of(context).pop(); // Close dialog
+                    Navigator.of(context).pop(); // Close payment page
+                    Navigator.of(context).pop(); // Close cart page
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color.fromRGBO(7, 58, 74, 1),
+                  ),
+                  child: const Text('Continue Shopping'),
+                ),
+              ],
+            ),
+      );
+    } catch (e) {
+      if (!mounted) return;
 
-    setState(() => _isProcessing = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error placing order: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isProcessing = false);
+      }
+    }
   }
 }

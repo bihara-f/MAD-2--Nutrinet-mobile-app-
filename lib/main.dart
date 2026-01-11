@@ -21,7 +21,7 @@ void main() async {
       await Firebase.initializeApp(
         options: DefaultFirebaseOptions.currentPlatform,
       );
-      print('🔥 Firebase initialized successfully');
+      print('Firebase initialized successfully');
     } else {
       Firebase.app();
     }
@@ -33,7 +33,7 @@ void main() async {
     }
   }
 
-  print('✅ Application: Initializing NutriNet');
+  print('Application: Initializing NutriNet');
   runApp(const MyApp());
 }
 

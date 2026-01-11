@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'dart:convert';
 import 'package:provider/provider.dart';
 import '../providers/app_state.dart';
-import '../services/api_service.dart';
+import '../services/firebase_packages_service.dart';
 import 'package_detail_page.dart';
 
 class PackageListPage extends StatefulWidget {
@@ -14,59 +12,14 @@ class PackageListPage extends StatefulWidget {
 }
 
 class _PackageListPageState extends State<PackageListPage> {
-  List<Map<String, dynamic>> packages = [];
-  bool isLoading = true;
-  String errorMessage = '';
+  final FirebasePackagesService _packagesService = FirebasePackagesService();
 
   @override
   void initState() {
     super.initState();
-    loadPackages();
-  }
-
-  Future<void> loadPackages() async {
-    try {
-      final appState = Provider.of<AppState>(context, listen: false);
-
-      // Try to load from API first
-      List<Map<String, dynamic>> packageList = await ApiService.getPackages();
-
-      // If API fails, load from local JSON
-      if (packageList.isEmpty) {
-        final String jsonString = await rootBundle.loadString(
-          'assets/data/packages.json',
-        );
-        final List<dynamic> jsonData = json.decode(jsonString);
-        packageList = jsonData.cast<Map<String, dynamic>>();
-      }
-
-      if (mounted) {
-        setState(() {
-          packages = packageList;
-          isLoading = false;
-        });
-
-        // Update app state
-        appState.setPackages(packageList);
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          errorMessage = 'Failed to load packages: $e';
-          isLoading = false;
-        });
-      }
-    }
-  }
-
-  Future<void> _refreshPackages() async {
-    if (mounted) {
-      setState(() {
-        isLoading = true;
-        errorMessage = '';
-      });
-    }
-    await loadPackages();
+    // Initialize packages in Firebase on first run
+    print('PackageListPage: Initializing packages in Firebase...');
+    _packagesService.initializePackages();
   }
 
   @override
@@ -81,117 +34,113 @@ class _PackageListPageState extends State<PackageListPage> {
         ),
         backgroundColor: const Color.fromRGBO(7, 58, 74, 1),
         iconTheme: const IconThemeData(color: Colors.white),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: _refreshPackages,
-          ),
-        ],
       ),
-      body: Consumer<AppState>(
-        builder: (context, appState, child) {
-          if (isLoading) {
+      body: StreamBuilder<List<Map<String, dynamic>>>(
+        stream: _packagesService.watchPackages(),
+        builder: (context, snapshot) {
+          // Loading state
+          if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   CircularProgressIndicator(),
                   SizedBox(height: 16),
-                  Text('Loading packages...'),
+                  Text('Loading packages from Firebase...'),
                 ],
               ),
             );
           }
 
-          if (errorMessage.isNotEmpty) {
+          // Error state
+          if (snapshot.hasError) {
             return Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.error_outline, size: 64, color: Colors.red[400]),
-                  const SizedBox(height: 16),
+                  Icon(Icons.error_outline, size: 48, color: Colors.red),
+                  SizedBox(height: 16),
                   Text(
-                    errorMessage,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: colorScheme.error),
+                    'Error loading packages',
+                    style: TextStyle(color: colorScheme.error, fontSize: 16),
                   ),
-                  const SizedBox(height: 16),
-                  ElevatedButton(
-                    onPressed: _refreshPackages,
-                    child: const Text('Retry'),
+                  SizedBox(height: 8),
+                  Text(
+                    '${snapshot.error}',
+                    style: TextStyle(color: Colors.grey, fontSize: 12),
+                    textAlign: TextAlign.center,
+                  ),
+                  SizedBox(height: 16),
+                  ElevatedButton.icon(
+                    onPressed: () {
+                      setState(() {}); // Trigger rebuild
+                    },
+                    icon: Icon(Icons.refresh),
+                    label: Text('Retry'),
                   ),
                 ],
               ),
             );
           }
 
+          // Get packages from stream
+          final packages = snapshot.data ?? [];
+          print(
+            '📦 PackageListPage: Received ${packages.length} packages from Firebase',
+          );
+
+          // Update app state with packages from Firebase (real-time)
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            final appState = Provider.of<AppState>(context, listen: false);
+            appState.setPackages(packages);
+          });
+
+          // Empty state
           if (packages.isEmpty) {
-            return const Center(
+            return Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.card_giftcard, size: 64, color: Colors.grey),
+                  Icon(Icons.inbox_outlined, size: 64, color: Colors.grey),
                   SizedBox(height: 16),
-                  Text('No packages available'),
+                  Text(
+                    'No packages available',
+                    style: TextStyle(color: Colors.grey, fontSize: 16),
+                  ),
+                  SizedBox(height: 8),
+                  Text(
+                    'Check back later for new packages',
+                    style: TextStyle(color: Colors.grey, fontSize: 12),
+                  ),
                 ],
               ),
             );
           }
 
-          return RefreshIndicator(
-            onRefresh: _refreshPackages,
-            child: Column(
-              children: [
-                // Connection status indicator
-                if (!appState.isConnected)
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(8),
-                    color: Colors.orange[100],
-                    child: Row(
-                      children: [
-                        Icon(Icons.wifi_off, color: Colors.orange[800]),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Offline mode - Showing cached data',
-                          style: TextStyle(color: Colors.orange[800]),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                // Packages grid
-                Expanded(
-                  child: GridView.builder(
-                    padding: const EdgeInsets.all(16),
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          crossAxisSpacing: 16,
-                          mainAxisSpacing: 16,
-                          childAspectRatio: 0.8,
-                        ),
-                    itemCount: packages.length,
-                    itemBuilder: (context, index) {
-                      final package = packages[index];
-                      return PackageCard(
-                        package: package,
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder:
-                                  (context) =>
-                                      PackageDetailPage(package: package),
-                            ),
-                          );
-                        },
-                      );
-                    },
-                  ),
-                ),
-              ],
+          // Display packages in grid
+          return GridView.builder(
+            padding: const EdgeInsets.all(16),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              crossAxisSpacing: 16,
+              mainAxisSpacing: 16,
+              childAspectRatio: 0.8,
             ),
+            itemCount: packages.length,
+            itemBuilder: (context, index) {
+              final package = packages[index];
+              return PackageCard(
+                package: package,
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => PackageDetailPage(package: package),
+                    ),
+                  );
+                },
+              );
+            },
           );
         },
       ),

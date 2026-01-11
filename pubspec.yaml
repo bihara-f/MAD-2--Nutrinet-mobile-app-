@@ -47,6 +47,7 @@ dependencies:
   connectivity_plus: ^4.0.0           # Network connectivity detection
   provider: ^6.0.0                    # State management
   shared_preferences: ^2.0.0          # Simple local storage
+  intl: ^0.19.0                       # Date formatting
   
   # Additional HTTP client (keeping for compatibility)
   http: ^1.1.0
@@ -59,6 +60,7 @@ dependencies:
   camera: ^0.10.5+5                   # Camera functionality
   sensors_plus: ^4.0.2                # Accelerometer, gyroscope
   battery_plus: ^5.0.1                # Battery monitoring
+  pedometer: ^4.0.2                   # Step counter/pedometer
   
   # Permission handling
   permission_handler: ^11.1.0         # Runtime permissions
