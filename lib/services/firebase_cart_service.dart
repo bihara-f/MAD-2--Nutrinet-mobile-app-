@@ -31,10 +31,7 @@ class FirebaseCartService {
       print('Firebase Cart: CREATE - Adding item to cart...');
 
       // Check if item already exists in cart
-      final existingItem = await getCartItemByPackageId(packageId).timeout(
-        const Duration(seconds: 5),
-        onTimeout: () => throw Exception('Offline - no connection'),
-      );
+      final existingItem = await getCartItemByPackageId(packageId);
 
       if (existingItem != null) {
         // Item exists - update quantity instead
@@ -86,10 +83,7 @@ class FirebaseCartService {
     try {
       print('Firebase Cart: READ - Fetching all cart items...');
 
-      final snapshot = await _cartRef.get().timeout(
-        const Duration(seconds: 5),
-        onTimeout: () => throw Exception('Offline - no connection'),
-      );
+      final snapshot = await _cartRef.get();
 
       if (!snapshot.exists) {
         print('Firebase Cart: READ - No items in cart');

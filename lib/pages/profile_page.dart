@@ -57,6 +57,8 @@ class _ProfilePageState extends State<ProfilePage> {
         _currentUser!.uid,
       );
 
+      if (!mounted) return;
+
       // Load user details from Firebase Auth
       _nameController.text = _currentUser!.displayName ?? '';
       _emailController.text = _currentUser!.email ?? '';
@@ -66,19 +68,15 @@ class _ProfilePageState extends State<ProfilePage> {
       final userRef = database.ref('users/${_currentUser!.uid}/profile');
 
       try {
-        final snapshot = await userRef.get().timeout(
-          const Duration(seconds: 5),
-          onTimeout: () => throw Exception('Offline'),
-        );
+        final snapshot = await userRef.get();
+        if (!mounted) return;
         if (snapshot.exists) {
           final userData = snapshot.value as Map<dynamic, dynamic>;
           _phoneController.text = userData['phone'] ?? '';
           _addressController.text = userData['address'] ?? '';
           _currentLocation = userData['location'];
         }
-      } catch (e) {
-        // Continue with cached data from Firebase Auth
-      }
+      } catch (e) {}
 
       if (mounted) {
         setState(() {

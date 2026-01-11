@@ -85,40 +85,46 @@ class FirebaseOrdersService {
     }
 
     try {
-      final snapshot =
-          await _ordersRef
-              .orderByChild('userId')
-              .equalTo(_currentUser.uid)
-              .get()
-              .timeout(
-                const Duration(seconds: 5),
-                onTimeout: () => throw Exception('Offline - no connection'),
-              );
+      // Get all orders and filter client-side (more reliable than Firebase indexing)
+      final snapshot = await _ordersRef.get().timeout(
+        const Duration(seconds: 10),
+        onTimeout:
+            () =>
+                throw Exception(
+                  'Failed to load orders - check your connection',
+                ),
+      );
 
       if (!snapshot.exists) {
-        print('Orders: No orders found for user ${_currentUser.email}');
         return [];
       }
 
-      final ordersMap = snapshot.value as Map<dynamic, dynamic>;
-      final orders =
-          ordersMap.values
-              .map((order) => Map<String, dynamic>.from(order as Map))
-              .toList();
+      final ordersData = snapshot.value;
+      final ordersMap = ordersData as Map<dynamic, dynamic>;
 
-      // Sort by creation date (newest first)
-      orders.sort((a, b) {
-        final aDate = DateTime.parse(a['createdAt'] as String);
-        final bDate = DateTime.parse(b['createdAt'] as String);
-        return bDate.compareTo(aDate);
+      final allOrders = <Map<String, dynamic>>[];
+      ordersMap.forEach((key, value) {
+        if (value != null && value is Map) {
+          final order = Map<String, dynamic>.from(value);
+          allOrders.add(order);
+        }
       });
 
-      print(
-        '✅ Orders: Loaded ${orders.length} orders for user ${_currentUser.email}',
-      );
-      return orders;
+      final userOrders =
+          allOrders
+              .where((order) => order['userId'] == _currentUser.uid)
+              .toList();
+
+      if (userOrders.isNotEmpty) {
+        userOrders.sort((a, b) {
+          final aDate = DateTime.parse(a['createdAt'] as String);
+          final bDate = DateTime.parse(b['createdAt'] as String);
+          return bDate.compareTo(aDate);
+        });
+      }
+
+      return userOrders;
     } catch (e) {
-      print('Orders: Error loading user orders - $e');
       return [];
     }
   }

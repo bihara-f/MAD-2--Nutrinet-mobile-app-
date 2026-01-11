@@ -31,46 +31,42 @@ class _OrdersHistoryPageState extends State<OrdersHistoryPage> {
     try {
       final firebaseOrders = await _ordersService.getUserOrders();
 
-      final userId = FirebaseAuth.instance.currentUser?.uid;
-      if (userId != null) {
-        await AppDatabase.deleteOrdersForUser(userId);
-        for (var order in firebaseOrders) {
-          await AppDatabase.insertOrder({...order, 'userId': userId});
-        }
+      if (mounted) {
+        setState(() {
+          _orders = firebaseOrders;
+          _isOffline = false;
+          _isLoading = false;
+        });
       }
-
-      setState(() {
-        _orders = firebaseOrders;
-        _isOffline = false;
-        _isLoading = false;
-      });
     } catch (e) {
-      print('Failed to load from Firebase, using offline data: $e');
-
-      // Fallback to SQLite
       try {
         final userId = FirebaseAuth.instance.currentUser?.uid;
         if (userId != null) {
           final offlineOrders = await AppDatabase.getOrdersForUser(userId);
-          setState(() {
-            _orders = offlineOrders;
-            _isOffline = true;
-            _isLoading = false;
-          });
+          if (mounted) {
+            setState(() {
+              _orders = offlineOrders;
+              _isOffline = true;
+              _isLoading = false;
+            });
+          }
         } else {
+          if (mounted) {
+            setState(() {
+              _orders = [];
+              _isOffline = true;
+              _isLoading = false;
+            });
+          }
+        }
+      } catch (offlineError) {
+        if (mounted) {
           setState(() {
             _orders = [];
             _isOffline = true;
             _isLoading = false;
           });
         }
-      } catch (offlineError) {
-        print('Failed to load offline orders: $offlineError');
-        setState(() {
-          _orders = [];
-          _isOffline = true;
-          _isLoading = false;
-        });
       }
     }
   }

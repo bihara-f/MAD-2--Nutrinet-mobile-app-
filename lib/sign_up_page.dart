@@ -345,82 +345,89 @@ class _SignUpPageState extends State<SignUpPage> {
                           const Color.fromARGB(255, 208, 237, 238),
                         ),
                       ),
-                      onPressed: () async {
-                        // Validate form first
-                        if (!_formKey.currentState!.validate()) {
-                          return;
-                        }
+                      onPressed:
+                          _isLoading
+                              ? null
+                              : () async {
+                                // Validate form first
+                                if (!_formKey.currentState!.validate()) {
+                                  return;
+                                }
 
-                        // Check terms and conditions
-                        if (!agreeToTerms) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Please agree to terms and conditions',
-                              ),
-                            ),
-                          );
-                          return;
-                        }
+                                // Check terms and conditions
+                                if (!agreeToTerms) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Please agree to terms and conditions',
+                                      ),
+                                    ),
+                                  );
+                                  return;
+                                }
 
-                        setState(() => _isLoading = true);
+                                setState(() => _isLoading = true);
 
-                        String name =
-                            '${_firstNameController.text.trim()} ${_lastNameController.text.trim()}';
-                        String email = _emailController.text.trim();
-                        String password = _passwordController.text;
+                                String name =
+                                    '${_firstNameController.text.trim()} ${_lastNameController.text.trim()}';
+                                String email = _emailController.text.trim();
+                                String password = _passwordController.text;
 
-                        try {
-                          // Use Firebase Authentication
-                          final user = await _authService.signUpWithEmail(
-                            email: email,
-                            password: password,
-                          );
+                                try {
+                                  // Use Firebase Authentication
+                                  final user = await _authService
+                                      .signUpWithEmail(
+                                        email: email,
+                                        password: password,
+                                      );
 
-                          // Update display name
-                          if (user != null && name.isNotEmpty) {
-                            await _authService.updateDisplayName(name);
-                          }
+                                  // Update display name
+                                  if (user != null && name.isNotEmpty) {
+                                    await _authService.updateDisplayName(name);
+                                  }
 
-                          // Navigate to HomePage on successful registration
-                          if (mounted) {
-                            // Show success message
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  '✅ Registration successful! Welcome to NutriNet!',
-                                ),
-                                backgroundColor: Colors.green,
-                                duration: Duration(seconds: 1),
-                              ),
-                            );
+                                  // Navigate to HomePage on successful registration
+                                  if (mounted) {
+                                    // Show success message
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          '✅ Registration successful! Welcome to NutriNet!',
+                                        ),
+                                        backgroundColor: Colors.green,
+                                        duration: Duration(seconds: 1),
+                                      ),
+                                    );
 
-                            // Navigate to HomePage and remove all previous routes
-                            Navigator.of(context).pushAndRemoveUntil(
-                              MaterialPageRoute(
-                                builder: (context) => const HomePage(),
-                              ),
-                              (route) => false,
-                            );
-                          }
-                        } catch (e) {
-                          print('Registration failed: $e');
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  e.toString().replaceAll('Exception: ', ''),
-                                ),
-                                backgroundColor: Colors.red,
-                              ),
-                            );
-                          }
-                        } finally {
-                          if (mounted) {
-                            setState(() => _isLoading = false);
-                          }
-                        }
-                      },
+                                    // Navigate to HomePage and remove all previous routes
+                                    Navigator.of(context).pushAndRemoveUntil(
+                                      MaterialPageRoute(
+                                        builder: (context) => const HomePage(),
+                                      ),
+                                      (route) => false,
+                                    );
+                                  }
+                                } catch (e) {
+                                  print('Registration failed: $e');
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          e.toString().replaceAll(
+                                            'Exception: ',
+                                            '',
+                                          ),
+                                        ),
+                                        backgroundColor: Colors.red,
+                                      ),
+                                    );
+                                  }
+                                } finally {
+                                  if (mounted) {
+                                    setState(() => _isLoading = false);
+                                  }
+                                }
+                              },
                       child: Ink(
                         decoration: BoxDecoration(
                           gradient: const LinearGradient(
@@ -434,14 +441,24 @@ class _SignUpPageState extends State<SignUpPage> {
                         child: Container(
                           alignment: Alignment.center,
                           padding: const EdgeInsets.symmetric(vertical: 16),
-                          child: const Text(
-                            'Register',
-                            style: TextStyle(
-                              fontSize: 18,
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
+                          child:
+                              _isLoading
+                                  ? const SizedBox(
+                                    height: 20,
+                                    width: 20,
+                                    child: CircularProgressIndicator(
+                                      color: Colors.white,
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                  : const Text(
+                                    'Register',
+                                    style: TextStyle(
+                                      fontSize: 18,
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
                         ),
                       ),
                     ),
